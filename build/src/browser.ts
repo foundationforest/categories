@@ -5,12 +5,12 @@
 import { fromFiles, type Files, type Markets } from './markets.ts'
 
 export {
-  PIECES, SHARED, UNITS, WAYS, WEEKDAYS, labelOf, nameWords, previewOf, valuesOf, wordsOf,
+  PERSONAL, PIECES, SHARED, UNITS, WAYS, WEEKDAYS, labelOf, nameWords, previewOf, valuesOf, wordsOf,
   type Ask, type Asked, type DateValue, type Directory, type Field, type Fields, type Files, type Kind, type Lists, type Market, type Markets, type Named,
-  type NumberValue, type Options, type Piece, type PlaceValue, type PriceValue, type Role, type Start, type Status, type Unit, type Way, type Weekday, type Words,
+  type NumberValue, type Options, type Personal, type Piece, type PlaceValue, type PriceValue, type Role, type Start, type Status, type Unit, type Way, type Weekday, type Words,
 } from './markets.ts'
 
-/** The markets in `files`: directory.json, build/lists.json, and the market file of each market the directory lists. */
+/** The markets in `files`: directory.json, labels.json, build/lists.json, and the market file of each market the directory lists. */
 export function loadMarkets(files: Files): Markets {
   return fromFiles(files)
 }

@@ -8,28 +8,31 @@ and names no content. Everything here is [CC0](LICENSE).
 
 | Path | What it is |
 |---|---|
-| [`directory.json`](directory.json), [`directory.md`](directory.md) | The list of markets |
+| [`directory.json`](directory.json), [`directory.md`](directory.md) | The list of markets, and the personal profile |
+| [`labels.json`](labels.json) | Every label there has ever been, `personal` first; it only grows |
 | [`markets/<name>.json`](markets/) | One market |
 | [`build/`](build/) | [The pieces page](build/README.md), the standard every market is written in; the shared lists, the icons, the check, and the package programs import |
 
 ## Why markets are narrow
 
-A person's profiles come from one seed, one per market and role, and nothing public links them. But
-anyone you deal with can learn who is behind your profile, then read all it did in that market: a
-narrower market shows them less.
+A person's profiles come from one seed, one per market and role plus one personal profile, and
+nothing public links them. But anyone you deal with can learn who is behind your profile, then read
+all it did in that market: a narrower market shows them less.
 
-Trust carries between profiles, by
+Trust is about the person, not a role: it lives on their personal profile, in no market, where
+people vouch for each other, and reaches their other profiles by
 [proofs](https://github.com/foundationforest/standard/blob/main/proofs/README.md) that name no
-profile, such as a verifier's stamp on the seed. Ratings stay in a market, and are about skill. So
-splitting a market restarts only the ratings, which should restart when the skill changes.
+profile. Ratings stay in a market, and are about skill. So splitting a market restarts only the
+ratings, which should restart when the skill changes.
 
 ## Why a name is costly to change
 
 A market's name and its roles' words make each profile's label, `<market>/<role>`, and the label
 makes its key. So a new name is a new market, its ratings restarted beside the old one, since a live
-market is never removed. Name the thing, then the word that tells its dealings apart:
-`goods-selling`, `home-cleaning`, `stays-work`; or one word, `tutoring`, when nothing needs telling
-apart. `goods` alone was this repo's mistake: renting goods is another dealing.
+market is never removed, and its old labels stay in [`labels.json`](labels.json) for good. Name the
+thing, then the word that tells its dealings apart: `goods-selling`, `home-cleaning`, `stays-work`;
+or one word, `tutoring`, when nothing needs telling apart. `goods` alone was this repo's mistake:
+renting goods is another dealing.
 
 ## Where to draw the line
 
@@ -85,7 +88,7 @@ icon and fields are its proposer's to weigh.
 1. Write `markets/<name>.json` as [the pieces page](build/README.md) says, numbered the highest in
    `directory.json` plus one.
 2. Run [`build/check.sh`](build/check.sh) (Node 22.18 or later, npm and git) until it passes: it
-   rewrites a stale directory file, which nobody edits by hand, and fails once; then `npm test` in
-   `build/`.
-3. Commit the market file and both directory files, and open a pull request: the checks run again,
-   and the Forest Foundation reviews it.
+   rewrites a stale directory file or `labels.json`, which nobody edits by hand, and fails once;
+   then `npm test` in `build/`.
+3. Commit the market file, both directory files and `labels.json`, and open a pull request: the
+   checks run again, and the Forest Foundation reviews it.

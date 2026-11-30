@@ -6,11 +6,11 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
 import { Ajv2020, type ErrorObject } from 'ajv/dist/2020.js'
-import { PIECES, SHARED, UNITS, WAYS } from '../src/markets.ts'
+import { PERSONAL, PIECES, SHARED, UNITS, WAYS, type Personal } from '../src/markets.ts'
 
 // The checkout to check: this one, or the one its first argument names, as the tests do. The second
-// names a copy of main's markets/ and build/lists.json to compare with, as check.sh makes one;
-// without it, nothing is compared.
+// names a copy of main's markets/, build/lists.json and labels.json to compare with, as check.sh makes
+// one; without it, nothing is compared.
 const ROOT = process.argv[2] ?? fileURLToPath(new URL('../../', import.meta.url))
 const MAIN = process.argv[3]
 const root = (path: string) => join(ROOT, path)
@@ -161,6 +161,7 @@ for (const file of files) {
   for (const e of errors) if (!repeats(e)) report(where, say(e))
 
   if (typeof market?.name === 'string' && `${market.name}.json` !== file) report(where, `its name is "${market.name}", so it must be markets/${market.name}.json`)
+  if (market?.name === PERSONAL) report(where, `/name: "${PERSONAL}" names the personal profile, which is in no market, so no market takes it`)
   if (typeof market?.icon === 'string' && !iconNames.has(market.icon)) report(where, `/icon: "${market.icon}" is not a Phosphor icon: build/icons.json lists them`)
   const words: unknown[] = Array.isArray(market?.roles) ? market.roles.map((r: any) => r?.role) : []
   for (const word of new Set(words.filter((w, i) => typeof w === 'string' && words.indexOf(w) !== i))) report(where, `the role "${word}" is listed twice`)
@@ -253,14 +254,20 @@ for (const key of ['icon', 'number'] as const) {
 // 3: against main. Main's files passed this check when they were merged, in the format of their day,
 // so they are read as any too, and every step guards what it reads.
 let live = 0
-if (MAIN !== undefined) {
-  const readMain = (path: string): any => {
-    try {
-      return JSON.parse(readFileSync(join(MAIN, path), 'utf8'))
-    } catch {
-      return undefined
-    }
+/** A file's JSON in `dir`, or undefined when it is missing or not JSON. */
+const readIn = (dir: string, path: string): any => {
+  try {
+    return JSON.parse(readFileSync(join(dir, path), 'utf8'))
+  } catch {
+    return undefined
   }
+}
+/** The labels in a labels.json as read: its text items, or none. */
+const labelsIn = (read: unknown): string[] => list(read).filter((label): label is string => typeof label === 'string')
+/** The labels on main, or undefined when nothing is compared. Main has none before labels.json is first written. */
+const labelsMain = MAIN === undefined ? undefined : labelsIn(readIn(MAIN, 'labels.json'))
+if (MAIN !== undefined) {
+  const readMain = (path: string): any => readIn(MAIN, path)
   const mainFiles = existsSync(join(MAIN, 'markets')) ? readdirSync(join(MAIN, 'markets')).filter((f) => f.endsWith('.json')).sort() : []
   const onMain = new Map(mainFiles.map((file) => [file.slice(0, -'.json'.length), readMain(`markets/${file}`)]))
   const listsMain = readMain('build/lists.json')
@@ -381,7 +388,17 @@ if (MAIN !== undefined) {
   }
 }
 
-// 4: directory.json and directory.md, written from the market files once they all pass.
+// 4: once every market passes, directory.json and directory.md, from the market files and the
+// personal profile's words below; and labels.json, every label there has ever been: main's, then each
+// new here, personal first, then each market's by number, its roles in file order. A label on main
+// gone here is written back, and fails: the list is for adding up what was said of a person across all
+// their profiles, so a label left out would let a reported profile be left out.
+/** The personal profile's name and words, as an app shows them. */
+const personal: Personal = {
+  name: PERSONAL,
+  summary: 'Vouch for people you know, and let them vouch for you.',
+  description: 'Your one profile in no market, for vouches and reports. Listings and reviews stay in each market.',
+}
 if (problems.size === 0) {
   const listed = markets
     .map(({ name, summary, description, status, icon, number, roles }) => ({ name, summary, description, status, icon, number, roles: roles.map(({ role, listings }: any) => ({ role, listings })) }))
@@ -389,12 +406,14 @@ if (problems.size === 0) {
   const lines = [
     '# Directory',
     '',
-    'Every market in [`markets/`](markets/), one line each. [`build/check.sh`](build/check.sh) writes',
-    'this file and [`directory.json`](directory.json) from the market files; nobody edits either by',
-    'hand. What a market is: [`README.md`](README.md).',
+    'Every market in [`markets/`](markets/), one line each, and the personal profile.',
+    '[`build/check.sh`](build/check.sh) writes this file and [`directory.json`](directory.json); nobody',
+    'edits either by hand. What a market is: [`README.md`](README.md).',
     '',
     'A live market needs no payment between people yet, is polished, and from now on only grows. A',
     'beta market works, at your own risk, and may still change in any way.',
+    '',
+    `The personal profile, \`${personal.name}\`: ${personal.summary} ${personal.description}`,
     '',
   ]
   if (listed.length === 0) lines.push('No markets yet.')
@@ -404,21 +423,33 @@ if (problems.size === 0) {
     const said = [summary, ...(typeof description === 'string' ? [description] : [])].map(sentence).join(' ')
     lines.push(`- [\`${name}\`](markets/${name}.json) (${status}): ${said} Roles: ${roles.map((r: any) => `${r.role} (${r.listings})`).join(', ')}.`)
   }
+  // The labels: main's, or with nothing compared this checkout's, then each one new here.
+  const here = readIn(ROOT, 'labels.json')
+  const labelsHere = labelsIn(here)
+  const labels = [...(labelsMain ?? labelsHere)]
+  const byNumber = [...markets].sort((a, b) => a.number - b.number)
+  for (const label of [PERSONAL, ...byNumber.flatMap(({ name, roles }) => roles.map(({ role }: any) => `${name}/${role}`))]) {
+    if (!labels.includes(label)) labels.push(label)
+  }
+  // A file here that is no list, such as one left mid-merge, is only stale.
+  const gone = Array.isArray(here) ? (labelsMain ?? []).filter((label) => !labelsHere.includes(label)) : []
   const written = {
-    'directory.json': `${JSON.stringify({ markets: listed }, null, 2)}\n`,
+    'directory.json': `${JSON.stringify({ personal, markets: listed }, null, 2)}\n`,
     'directory.md': `${lines.join('\n')}\n`,
+    'labels.json': `${JSON.stringify(labels, null, 2)}\n`,
   }
   for (const [where, text] of Object.entries(written)) {
     const current = existsSync(root(where)) ? readFileSync(root(where), 'utf8') : null
     if (text !== current) {
       writeFileSync(root(where), text)
-      report(where, 'was stale: rewritten from the market files; commit it')
+      if (where === 'labels.json') for (const label of gone) report(where, `"${label}" is gone, and on main: a label stays for good, or a reported profile with it could be left out`)
+      report(where, where === 'labels.json' ? 'was stale: rewritten, each label kept and each new one added; commit it' : 'was stale: rewritten from the market files; commit it')
     }
   }
 }
 
 if (problems.size === 0) {
   const compared = MAIN === undefined ? '' : live ? `; ${live} live on main, and each only grows` : '; none is live on main'
-  console.log(`${files.length} market files: each passes, and directory.json and directory.md are current${compared}`)
+  console.log(`${files.length} market files: each passes, and directory.json, directory.md and labels.json are current${compared}`)
 }
 finish()

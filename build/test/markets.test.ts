@@ -13,23 +13,26 @@ import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { loadMarkets as loadGiven, previewOf as previewGiven, type Files } from '../src/browser.ts'
 import { labelOf as labelGiven, valuesOf as valuesGiven } from '../src/browser.ts'
-import { SHARED, labelOf, loadMarkets, nameWords, previewOf, valuesOf, type Directory, type Field, type Market, type Markets, type Named } from '../src/index.ts'
+import { PERSONAL, SHARED, labelOf, loadMarkets, nameWords, previewOf, valuesOf, type Asked, type Directory, type Field, type Market, type Markets, type Named } from '../src/index.ts'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 const json = (path: string) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'))
 const knitting: Market = JSON.parse(readFileSync(new URL('knitting.json', import.meta.url), 'utf8'))
 const lists = json('build/lists.json')
 
-/** The test market's files, and a checkout of them alone, for the Node entry to read. */
+/** The test market's files, with this checkout's personal profile, and a checkout of them alone, for the Node entry to read. */
 const directory: Directory = {
+  personal: json('directory.json').personal,
   markets: [{ name: knitting.name, summary: knitting.summary, description: knitting.description, status: knitting.status, icon: knitting.icon, number: knitting.number, roles: knitting.roles }],
 }
-const files: Files = { directory, lists, markets: [knitting] }
+const labels = [PERSONAL, 'knitting/knitter', 'knitting/client']
+const files: Files = { directory, labels, lists, markets: [knitting] }
 const checkout = mkdtempSync(join(tmpdir(), 'markets-'))
 after(() => rmSync(checkout, { recursive: true, force: true }))
 for (const path of ['build', 'markets']) mkdirSync(join(checkout, path))
 writeFileSync(join(checkout, 'build/lists.json'), JSON.stringify(lists))
 writeFileSync(join(checkout, 'directory.json'), JSON.stringify(directory))
+writeFileSync(join(checkout, 'labels.json'), JSON.stringify(labels))
 writeFileSync(join(checkout, 'markets/knitting.json'), JSON.stringify(knitting))
 const markets = loadMarkets(checkout)
 const browser = loadGiven(files)
@@ -47,6 +50,9 @@ const both = <M extends 'checkEntry' | 'ask' | 'match' | 'read'>(method: M, ...a
 }
 const check = (...args: Parameters<Markets['checkEntry']>) => both('checkEntry', ...args)
 const ask = (...args: Parameters<Markets['ask']>) => both('ask', ...args)
+// The personal profile's form, named alone: Parameters reads only the last overload, the market's.
+const mine = (kind: string, body: unknown) => (both as (...args: unknown[]) => string | null)('checkEntry', PERSONAL, kind, body)
+const askMine = (kind: string) => (both as (...args: unknown[]) => Asked[])('ask', PERSONAL, kind)
 const today = { today: '2026-11-17' }
 const match = (field: Named, a: unknown, b: unknown) => both('match', field, a, b, today)
 const read = (field: Field, value: unknown) => both('read', field, value, today)
@@ -63,6 +69,9 @@ const listing = (role: string, body: object) => check(K, role, 'listing', body)
 test('the package reads a checkout: this one, by default or named, and the test market', () => {
   const here = loadMarkets()
   assert.deepEqual(here.directory, json('directory.json'))
+  assert.equal(here.directory.personal.name, PERSONAL)
+  assert.deepEqual(here.labels, json('labels.json'))
+  assert.deepEqual(markets.labels, labels)
   assert.deepEqual(here.lists, lists)
   for (const { name } of here.directory.markets) assert.deepEqual(here.market(name), json(`markets/${name}.json`))
   assert.deepEqual(loadMarkets(ROOT).directory, here.directory)
@@ -73,6 +82,7 @@ test('the package reads a checkout: this one, by default or named, and the test 
 
 test('the browser entry holds the same files, and needs each market the directory lists', () => {
   assert.deepEqual(browser.directory, markets.directory)
+  assert.deepEqual(browser.labels, markets.labels)
   assert.deepEqual(browser.market(K), markets.market(K))
   assert.throws(() => loadGiven({ ...files, markets: [] }), { message: 'the directory lists knitting, but no markets/knitting.json was given' })
   assert.equal(previewGiven, previewOf)
@@ -275,9 +285,34 @@ test('a review holds the fields every review holds, and its market adds others, 
   assert.equal(check(K, 'knitter', 'review', { subject, onTime: 'yes' }, 'client'), 'onTime is for reviews of knitter')
   assert.equal(check(K, 'knitter', 'review', { subject, onTime: 'yes' }), null)
   assert.equal(check(K, 'client', 'review', { subject, onTime: 'yes', daysLate: '2' }, 'knitter'), 'daysLate is only for a review whose onTime is no')
-  for (const kind of ['review', 'vouch', 'report']) assert.equal(check(K, 'client', kind, { text: 'x' }), `a ${kind} names its subject: the address of the profile it is about`)
-  assert.equal(check(K, 'knitter', 'vouch', { subject, text: 'Real and honest.' }), null)
+  for (const kind of ['review', 'report']) assert.equal(check(K, 'client', kind, { text: 'x' }), `a ${kind} names its subject: the address of the profile it is about`)
   assert.equal(check(K, 'client', 'report', { subject, score: '1' }), 'a report in knitting has no field score')
+})
+
+test('the personal profile holds vouches and reports, and nothing else; a vouch fits nowhere else, and a report anywhere', () => {
+  assert.equal(PERSONAL, 'personal')
+  for (const kind of ['vouch', 'report']) {
+    assert.equal(mine(kind, { subject, text: 'I have known them for years.' }), null)
+    assert.equal(mine(kind, { text: 'x' }), `a ${kind} names its subject: the address of the profile it is about`)
+    assert.equal(mine(kind, { subject, score: '1' }), `a ${kind} in a personal profile has no field score`)
+    assert.equal(mine(kind, null), `a ${kind} is an object of its fields`)
+  }
+  assert.equal(check(K, 'client', 'report', { subject, text: 'The jumper was never sent.' }), null)
+  const vouch = 'a vouch fits only in a personal profile: trust is about a person, not a role in a market'
+  for (const { role } of knitting.roles) assert.equal(check(K, role, 'vouch', { subject, text: 'Real and honest.' }), vouch)
+  const listing = 'a listing fits only in a market profile: it offers or requests as a role in a market'
+  const review = 'a review fits only in a market profile: ratings stay in a market, and are about skill'
+  assert.equal(mine('listing', { title: 'Merino hats' }), listing)
+  assert.equal(mine('listing', {}), listing)
+  assert.equal(mine('review', { subject, score: '9' }), review)
+  assert.equal(mine('offer', {}), 'offer is not a kind of entry: the kinds are listing, review, vouch and report')
+  // ask agrees: the personal profile asks a vouch or a report, and a market profile never a vouch.
+  assert.deepEqual(askMine('vouch').map((f) => f.name), ['subject', 'text'])
+  assert.equal(askMine('vouch')[1]!.question, 'How do you know they are real and honest?')
+  assert.deepEqual(askMine('report').map((f) => f.name), ['subject', 'text'])
+  assert.throws(() => markets.ask(PERSONAL, 'listing'), { message: listing })
+  assert.throws(() => markets.ask(PERSONAL, 'review'), { message: review })
+  assert.throws(() => markets.ask(K, 'knitter', 'vouch'), { message: vouch })
 })
 
 // Question 2: do these two answers match?
@@ -554,7 +589,7 @@ test("a market asks a role its fields in order: title, description, the preview,
   assert.deepEqual(loadGiven({ ...files, markets: [bare] }).ask(K, 'client').map((f) => f.name), ['title', 'kind', 'contact'])
   assert.deepEqual(ask(K, 'client', 'review', 'knitter').map((f) => f.name), ['subject', 'listing', 'score', 'text', 'onTime', 'daysLate', 'again'])
   assert.deepEqual(ask(K, 'knitter', 'review', 'client').map((f) => f.name), ['subject', 'listing', 'score', 'text', 'paid', 'again'])
-  assert.deepEqual(ask(K, 'knitter', 'vouch').map((f) => f.name), ['subject', 'text'])
+  assert.deepEqual(ask(K, 'knitter', 'report').map((f) => f.name), ['subject', 'text'])
   assert.throws(() => markets.ask(K, 'seller'), { message: 'seller is not a role in knitting: its roles are knitter, client' })
 })
 
