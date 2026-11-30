@@ -101,11 +101,11 @@
       "piece": "price",
       "hourly": true,
       "ask": {
-        "label": "Price per learner",
+        "label": "Price",
         "start": { "per": "hour" },
         "as": {
           "coach": { "question": "What do you charge?", "hint": "Such as 30 an hour. A course or a pack of sessions goes in the description." },
-          "student": { "label": "Budget per learner", "question": "What would you pay at most?", "hint": "Such as 30 an hour." }
+          "student": { "label": "Budget", "question": "What would you pay at most?", "hint": "Such as 30 an hour." }
         }
       }
     },
