@@ -1,8 +1,9 @@
 // build/check.sh's check, scripts/check.ts, on checkouts made for each case from the test market,
 // knitting.json, with this checkout's build/lists.json, build/market.schema.json and build/icons.json
-// unless a case gives its own; and, for the rules that a shared list and a market live on main only
-// grow, a copy of main made the same way. A checkout made here has no directory yet, so one whose
-// markets all pass fails only with both directory files stale.
+// unless a case gives its own; and, for the rules that a shared list, labels.json and a market live
+// on main only grow, a copy of main made the same way. A checkout made here has no directory and no
+// labels.json unless a case gives one, so one whose markets all pass fails only with the directory
+// files and labels.json stale.
 
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
@@ -29,12 +30,13 @@ const copy = (name = 'knitting'): any => {
   return market
 }
 
-type Checkout = { markets: any[]; lists?: object; schema?: object }
+/** labels, when given, are written as labels.json: a list as the check writes one, or text as it is. */
+type Checkout = { markets: any[]; lists?: object; schema?: object; labels?: string[] | string }
 
 /** What the check prints for `checkout`, compared with `main` when given, and the directory it writes. */
 const run = (checkout: Checkout, main?: Checkout) => {
   const dirs: string[] = []
-  const make = ({ markets, lists = json('build/lists.json'), schema = json('build/market.schema.json') }: Checkout) => {
+  const make = ({ markets, lists = json('build/lists.json'), schema = json('build/market.schema.json'), labels }: Checkout) => {
     const dir = mkdtempSync(join(tmpdir(), 'markets-'))
     dirs.push(dir)
     for (const path of ['build', 'markets']) mkdirSync(join(dir, path))
@@ -42,6 +44,7 @@ const run = (checkout: Checkout, main?: Checkout) => {
     writeFileSync(join(dir, 'build/market.schema.json'), JSON.stringify(schema))
     writeFileSync(join(dir, 'build/icons.json'), JSON.stringify(json('build/icons.json')))
     for (const market of markets) writeFileSync(join(dir, `markets/${market.name}.json`), JSON.stringify(market))
+    if (labels !== undefined) writeFileSync(join(dir, 'labels.json'), typeof labels === 'string' ? labels : labelsText(labels))
     return dir
   }
   try {
@@ -50,11 +53,13 @@ const run = (checkout: Checkout, main?: Checkout) => {
     const args = ['--disable-warning=ExperimentalWarning', script, dir, ...(main ? [make(main)] : [])]
     const { status, stdout, stderr } = spawnSync(process.execPath, args, { encoding: 'utf8' })
     const read = (path: string) => (existsSync(join(dir, path)) ? readFileSync(join(dir, path), 'utf8') : undefined)
-    return { status, stdout, stderr, directory: read('directory.json'), md: read('directory.md') }
+    return { status, stdout, stderr, directory: read('directory.json'), md: read('directory.md'), labels: read('labels.json') }
   } finally {
     for (const dir of dirs) rmSync(dir, { recursive: true, force: true })
   }
 }
+/** labels.json as the check writes it. */
+const labelsText = (labels: string[]) => `${JSON.stringify(labels, null, 2)}\n`
 /** What the check says of one market, the test market changed as given. */
 const said = (change: (market: any) => void) => {
   const market = copy()
@@ -63,7 +68,9 @@ const said = (change: (market: any) => void) => {
 }
 const of = (...lines: string[]) => ['markets/knitting.json:', ...lines.map((line) => `  - ${line}`), ''].join('\n')
 
-const stale = 'directory.json:\n  - was stale: rewritten from the market files; commit it\ndirectory.md:\n  - was stale: rewritten from the market files; commit it\n'
+const directoryStale = 'directory.json:\n  - was stale: rewritten from the market files; commit it\ndirectory.md:\n  - was stale: rewritten from the market files; commit it\n'
+const labelsStale = '  - was stale: rewritten, each label kept and each new one added; commit it\n'
+const stale = `${directoryStale}labels.json:\n${labelsStale}`
 const closing = 'A market live on main only grows: one that must break becomes a new market, with a new name.\n'
 
 test('the test market passes, and the directory holds what a list of markets shows', () => {
@@ -76,9 +83,19 @@ test('the test market passes, and the directory holds what a list of markets sho
   assert.deepEqual(listed[0], { name: 'knitting', summary, description, status: 'live', icon: 'yarn', number: 1, roles })
   // With no icon and no description, the directory leaves them out.
   assert.deepEqual(Object.keys(listed[1]), ['name', 'summary', 'status', 'number', 'roles'])
+  // The personal profile, beside the markets, with its name and words.
+  const personal = JSON.parse(ran.directory!).personal
+  assert.deepEqual(personal, json('directory.json').personal)
+  assert.deepEqual(Object.keys(personal), ['name', 'summary', 'description'])
+  assert.equal(personal.name, 'personal')
   const lines = ran.md!.split('\n')
+  assert.ok(lines.includes(`The personal profile, \`personal\`: ${personal.summary} ${personal.description}`))
   assert.ok(lines.includes(`- [\`knitting\`](markets/knitting.json) (live): ${summary} ${description} Roles: knitter (offers), client (requests).`))
   assert.ok(lines.includes('- [`weaving`](markets/weaving.json) (beta): Weavers weave cloth to order. Roles: knitter (offers), client (requests).'))
+})
+
+test("no market is named personal, the personal profile's label", () => {
+  assert.equal(run({ markets: [{ ...copy('personal'), status: 'beta' }] }).stderr, 'markets/personal.json:\n  - /name: "personal" names the personal profile, which is in no market, so no market takes it\n')
 })
 
 test('the shortest market file is names and pieces', () => {
@@ -256,6 +273,39 @@ test('a beta market renamed is a new market: it takes the next number, and its o
   assert.equal(run({ markets: [main[0], renamed(main[1].number)] }, { markets: main }).stderr, `markets/goods-selling.json:\n  - /number is ${main[1].number}, but a market new here takes the next number after the highest on main, ${next - 1}: here ${next}\n`)
 })
 
+test("labels.json holds every label there has ever been: main's, then each new here, personal first, then each market's by number", () => {
+  const knit = { ...copy(), status: 'beta' }
+  const goods = { ...copy('goods'), status: 'beta' }
+  // With no labels yet: personal, then each market's labels by number, not name, each one's roles in
+  // file order.
+  assert.ok(knit.number < goods.number)
+  const fresh = ['personal', 'knitting/knitter', 'knitting/client', 'goods/knitter', 'goods/client']
+  assert.equal(run({ markets: [knit, goods] }).labels, labelsText(fresh))
+  assert.equal(run({ markets: [knit, goods] }, { markets: [knit, goods] }).labels, labelsText(fresh))
+  const main = { markets: [knit, goods], labels: fresh }
+  // A market renamed adds its labels after main's, and its old ones stay; a role new on an old market
+  // comes after every label already there, in the order added.
+  const renamed = { ...copy('goods-selling'), status: 'beta', number: Math.max(knit.number, goods.number) + 1 }
+  const grown = { ...knit, roles: [...knit.roles, { role: 'shop', listings: 'offers' }] }
+  const ran = run({ markets: [grown, renamed], labels: fresh }, main)
+  assert.equal(ran.stderr, stale)
+  assert.equal(ran.labels, labelsText([...fresh, 'knitting/shop', 'goods-selling/knitter', 'goods-selling/client']))
+  // Current, it passes.
+  assert.equal(run({ markets: [knit, goods], labels: fresh }, main).stderr, directoryStale)
+  // A label on main gone here fails, and is written back where it was; one only here, not on main and
+  // of no market here, is left out.
+  const lost = run({ markets: [knit], labels: ['personal', 'knitting/knitter', 'knitting/client', 'goods/knitter', 'felting/knitter'] }, main)
+  assert.equal(lost.stderr, `${directoryStale}labels.json:\n  - "goods/client" is gone, and on main: a label stays for good, or a reported profile with it could be left out\n${labelsStale}`)
+  assert.equal(lost.labels, labelsText(fresh))
+  // One that is no list, such as one left mid-merge, is only stale, and written again.
+  const merged = run({ markets: [knit, goods], labels: '<<<<<<< HEAD\n["personal"]\n' }, main)
+  assert.equal(merged.stderr, stale)
+  assert.equal(merged.labels, labelsText(fresh))
+  // With no copy of main, the labels here are kept, and each new one added.
+  const kept = ['personal', 'goods/knitter', 'knitting/knitter']
+  assert.equal(run({ markets: [knit], labels: kept }).labels, labelsText([...kept, 'knitting/client']))
+})
+
 // Each case is a market of its own, named for the case, live on main unless it says otherwise, and
 // changed here as the case says.
 
@@ -400,10 +450,11 @@ test('with no copy of main, nothing is compared, and with one the check says how
     writeFileSync(join(dir, 'build/icons.json'), JSON.stringify(json('build/icons.json')))
     writeFileSync(join(dir, 'directory.json'), ran.directory!)
     writeFileSync(join(dir, 'directory.md'), ran.md!)
+    writeFileSync(join(dir, 'labels.json'), ran.labels!)
     const script = fileURLToPath(new URL('../scripts/check.ts', import.meta.url))
     const check = (...args: string[]) => spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', script, dir, ...args], { encoding: 'utf8' })
-    assert.equal(check().stdout, '1 market files: each passes, and directory.json and directory.md are current\n')
-    assert.equal(check(main).stdout, '1 market files: each passes, and directory.json and directory.md are current; 1 live on main, and each only grows\n')
+    assert.equal(check().stdout, '1 market files: each passes, and directory.json, directory.md and labels.json are current\n')
+    assert.equal(check(main).stdout, '1 market files: each passes, and directory.json, directory.md and labels.json are current; 1 live on main, and each only grows\n')
   } finally {
     for (const at of [dir, main]) rmSync(at, { recursive: true, force: true })
   }

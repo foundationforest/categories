@@ -67,16 +67,36 @@ export type Market = {
   preview?: string[]
   review?: Fields
 }
-/** directory.json: every market, with what a list of markets shows. */
-export type Directory = { markets: Array<Pick<Market, 'name' | 'summary' | 'description' | 'status' | 'icon' | 'number' | 'roles'>> }
+/**
+ * The personal profile's label: one word, no role and no slash, so no market's label, `<market>/<role>`,
+ * is ever it. Each person has one personal profile, in no market, since trust is about a person, not a
+ * role: it holds vouches and reports, and nothing else.
+ */
+export const PERSONAL = 'personal'
+/** The personal profile as the directory holds it: its name and its words. */
+export type Personal = { name: typeof PERSONAL; summary: string; description: string }
+/** directory.json: the personal profile, and every market, with what a list of markets shows. */
+export type Directory = { personal: Personal; markets: Array<Pick<Market, 'name' | 'summary' | 'description' | 'status' | 'icon' | 'number' | 'roles'>> }
 /** build/lists.json: each shared list by name, each value with its English words. */
 export type Lists = { [list: string]: { [value: string]: string } }
-/** The files the markets are read from: directory.json, build/lists.json, and each market file the directory lists. */
-export type Files = { directory: Directory; lists: Lists; markets: Market[] }
+/**
+ * The files the markets are read from: directory.json, labels.json, build/lists.json, and each market
+ * file the directory lists.
+ */
+export type Files = { directory: Directory; labels: string[]; lists: Lists; markets: Market[] }
 
 const KINDS = ['listing', 'review', 'vouch', 'report'] as const
 /** The kinds of entry, each at `<kind>/<id>` in a profile's folder. */
 export type Kind = (typeof KINDS)[number]
+/** The kinds that fit only in a market profile, each with why. */
+const MARKET_ONLY: { [kind in Kind]?: string } = {
+  listing: 'a listing fits only in a market profile: it offers or requests as a role in a market',
+  review: 'a review fits only in a market profile: ratings stay in a market, and are about skill',
+}
+/** The kinds that fit only in a personal profile, each with why. */
+const PERSONAL_ONLY: { [kind in Kind]?: string } = {
+  vouch: 'a vouch fits only in a personal profile: trust is about a person, not a role in a market',
+}
 
 // How each piece is written, for programs that type their answers.
 /** One number as decimal text, or from one to another, either end left out for no limit. */
@@ -186,10 +206,17 @@ export type Options = { today?: string; full?: boolean }
 export type Markets = {
   /** directory.json, as the checkout holds it. */
   directory: Directory
+  /**
+   * labels.json, as the checkout holds it: every label there has ever been, personal first, then each
+   * `<market>/<role>` in the order added, those of markets renamed or gone included. It only grows.
+   */
+  labels: string[]
   /** build/lists.json, as the checkout holds it. */
   lists: Lists
   /** A market's file, or undefined when the directory lists no such market. */
   market(name: string): Market | undefined
+  /** Why `body` does not fit as a `kind` entry in the personal profile, PERSONAL, or null when it fits. */
+  checkEntry(personal: typeof PERSONAL, kind: string, body: unknown): string | null
   /**
    * Why `body` does not fit as a `kind` entry by a `role` profile in `market`: the first field that
    * does not, in plain words, or null when it fits. `aboutRole` is, for a review, the role of the
@@ -197,10 +224,13 @@ export type Markets = {
    * when it is left out.
    */
   checkEntry(market: string, role: string, kind: string, body: unknown, aboutRole?: string): string | null
+  /** The fields the personal profile, PERSONAL, asks in a `kind` entry, as for a market. Throws on a kind that does not fit there. */
+  ask(personal: typeof PERSONAL, kind: string): Asked[]
   /**
    * The fields `market` asks a `role` profile in a `kind` entry, in order, each with its piece, its
    * rules and its words, fallbacks applied. For a review, `aboutRole` is the role of the profile it is
-   * about, which picks its fields and words. Throws on a market, role or kind that is not one.
+   * about, which picks its fields and words. Throws on a market, role or kind that is not one, or a
+   * kind that does not fit in a market profile.
    */
   ask(market: string, role: string, kind?: string, aboutRole?: string): Asked[]
   /**
@@ -633,7 +663,7 @@ const readDate = (v: DateValue, today: number, full: boolean): string => {
 const OWN_START: { [piece in Piece]?: Start } = { place: { radiusKm: 5 }, date: { way: 'day', hours: false }, number: { range: false }, price: {} }
 
 /** The markets in `files`. */
-export function fromFiles({ directory, lists, markets: given }: Files): Markets {
+export function fromFiles({ directory, labels, lists, markets: given }: Files): Markets {
   const byName = new Map(given.map((market) => [market.name, market]))
   const markets = new Map(
     directory.markets.map(({ name }) => {
@@ -642,16 +672,23 @@ export function fromFiles({ directory, lists, markets: given }: Files): Markets 
       return [name, market]
     }),
   )
-  /** A kind's fields in a market, its own and the shared ones, in the order a form asks them. */
-  const fieldsOf = (market: Market, kind: Kind): Fields =>
-    kind === 'listing' ? { ...market.listing, ...SHARED.listing } : kind === 'review' ? { ...SHARED.review, ...market.review } : SHARED[kind]
-  /** Why the market, the role, the kind and the role reviewed are not ones, or null when each is. */
+  /** A kind's fields in a market, its own and the shared ones, in the order a form asks them; in the personal profile, the shared ones. */
+  const fieldsOf = (market: Market | undefined, kind: Kind): Fields =>
+    market === undefined ? SHARED[kind] : kind === 'listing' ? { ...market.listing, ...SHARED.listing } : kind === 'review' ? { ...SHARED.review, ...market.review } : SHARED[kind]
+  /**
+   * Why the market, the role, the kind and the role reviewed are not ones, or the kind does not fit in
+   * that profile, or null when each is and it does. The personal profile, PERSONAL, has no role.
+   */
   const named = (name: string, role: string, kind: string, aboutRole?: string): string | null => {
+    const isKind = (KINDS as readonly string[]).includes(kind)
+    const notKind = `${kind} is not a kind of entry: the kinds are listing, review, vouch and report`
+    if (name === PERSONAL) return !isKind ? notKind : (MARKET_ONLY[kind as Kind] ?? null)
     const market = markets.get(name)
     if (!market) return `${name} is not a market in the directory`
     const roles = market.roles.map((r) => r.role)
     if (!roles.includes(role)) return `${role} is not a role in ${name}: its roles are ${roles.join(', ')}`
-    if (!(KINDS as readonly string[]).includes(kind)) return `${kind} is not a kind of entry: the kinds are listing, review, vouch and report`
+    if (!isKind) return notKind
+    if (PERSONAL_ONLY[kind as Kind]) return PERSONAL_ONLY[kind as Kind]!
     if (aboutRole !== undefined && !roles.includes(aboutRole)) return `${aboutRole} is not a role in ${name}: its roles are ${roles.join(', ')}`
     return null
   }
@@ -663,21 +700,24 @@ export function fromFiles({ directory, lists, markets: given }: Files): Markets 
 
   return {
     directory,
+    labels,
     lists,
     market: (name) => markets.get(name),
 
-    checkEntry(name, role, kind, body, aboutRole) {
+    // The personal profile is named alone, (PERSONAL, kind, body), a market profile by its market and role.
+    checkEntry(first: string, second: string, third: unknown, fourth?: unknown, fifth?: string) {
+      const [name, role, kind, body, aboutRole] = first === PERSONAL ? [first, '', second, third, undefined] : [first, second, third as string, fourth, fifth]
       const wrong = named(name, role, kind, aboutRole)
       if (wrong) return wrong
-      const market = markets.get(name)!
+      const market = markets.get(name)
       if (!isObject(body)) return `a ${kind} is an object of its fields`
       if (kind !== 'listing' && !has(body, 'subject')) return `a ${kind} names its subject: the address of the profile it is about`
       const fields = fieldsOf(market, kind as Kind)
-      const each = kind === 'listing' && holdsSpots(market, role)
+      const each = kind === 'listing' && holdsSpots(market!, role)
       const files = Array.isArray(body.files) ? body.files.map((file: unknown) => (isObject(file) ? file.sha256 : undefined)) : []
       for (const [key, value] of Object.entries(body)) {
         if (key === 'files') continue
-        if (!has(fields, key)) return `a ${kind} in ${name} has no field ${key}`
+        if (!has(fields, key)) return `a ${kind} in ${market ? name : 'a personal profile'} has no field ${key}`
         const is = kind === 'listing' ? role : aboutRole
         // With no role to go by, a field several only for some roles takes one answer or a list.
         const own = fields[key]!
@@ -705,18 +745,20 @@ export function fromFiles({ directory, lists, markets: given }: Files): Markets 
       return null
     },
 
-    ask(name, role, kind = 'listing', aboutRole) {
+    // As checkEntry: (PERSONAL, kind), or a market and a role.
+    ask(name: string, second: string, third?: string, fourth?: string) {
+      const [role, kind, aboutRole] = name === PERSONAL ? ['', second, undefined] : [second, third ?? 'listing', fourth]
       const wrong = named(name, role, kind, aboutRole)
       if (wrong) throw new Error(wrong)
-      const market = markets.get(name)!
+      const market = markets.get(name)
       const fields = fieldsOf(market, kind as Kind)
       const who = kind === 'listing' ? role : aboutRole
       const names = Object.keys(fields).filter((key) => !fields[key]!.roles || who === undefined || fields[key]!.roles!.includes(who))
       // A listing's title first, then its description, then its preview, then the rest as the file has
       // them, contact last, since fieldsOf puts the shared fields after the market's; each after the
       // fields its when names.
-      const first = kind === 'listing' ? ['title', 'description', ...previewOf(market)].filter((key) => names.includes(key)) : []
-      const spots = kind === 'listing' && holdsSpots(market, role)
+      const first = kind === 'listing' ? ['title', 'description', ...previewOf(market!)].filter((key) => names.includes(key)) : []
+      const spots = kind === 'listing' && holdsSpots(market!, role)
       const ordered: string[] = []
       const after = (key: string, path: string[] = []) => {
         if (ordered.includes(key) || path.includes(key)) return

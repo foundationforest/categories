@@ -1,6 +1,6 @@
 # Pieces
 
-The standard for what entries hold in every Forest market.
+The standard for what entries hold in every Forest market, and in the personal profile.
 
 ## The rule
 
@@ -87,7 +87,7 @@ as [the standard names a file](https://github.com/foundationforest/standard/blob
 
 | Key | Holds |
 |---|---|
-| `name` | The file's name: lowercase letters, digits and single hyphens, at most 64. |
+| `name` | The file's name: lowercase letters, digits and single hyphens, at most 64; never `personal`, the personal profile's label. |
 | `summary` | What the dealing is: one line, at most 80 characters. |
 | `description` | Optional: more, in one line. |
 | `status` | `beta` or `live`. |
@@ -127,13 +127,28 @@ Its **suggestions**, under `ask`, are checked only for being well formed:
 - `labels`: how a choice's values read in a sentence, lower case but for names, such as
   `{ "xl": "XL" }`.
 
+## Profiles and labels
+
+Each profile has a label: `<market>/<role>`, or `personal` for a person's one profile in no market,
+since trust is about a person, not a role. One word with no slash, `personal` is never a market's
+label. [`directory.json`](../directory.json) holds its name and words, beside the markets.
+
+[`labels.json`](../labels.json) lists every label there has ever been: `personal`, then each
+`<market>/<role>`, in the order added. It is for adding up what was said of a person across all their
+profiles, so it only grows, keeping a renamed or removed market's labels: one left out would leave a
+reported profile out. `check.sh` writes it, main's labels and then each new here, and fails when one
+on main is gone.
+
 ## Reviews, vouches and reports
 
-| Kind | At | Says | Fields |
-|---|---|---|---|
-| review | `review/<id>` | how a deal with the profile went | `subject`, `listing`, `score`, `text`, and the market's `review` fields |
-| vouch | `vouch/<id>` | "I know this profile is real and honest." | `subject`, `text` |
-| report | `report/<id>` | "This profile is fake or a scam." | `subject`, `text` |
+| Kind | At | In | Says | Fields |
+|---|---|---|---|---|
+| review | `review/<id>` | a market profile | how a deal with the profile went | `subject`, `listing`, `score`, `text`, and the market's `review` fields |
+| vouch | `vouch/<id>` | a personal profile | "I know this profile is real and honest." | `subject`, `text` |
+| report | `report/<id>` | any profile | "This profile is fake or a scam." | `subject`, `text` |
+
+`checkEntry` refuses each elsewhere, and a listing in a personal profile. A vouch's subject is a
+personal profile too, but an entry cannot show its subject's label, so that is each index's check.
 
 Each must hold `subject`, the address of the profile it is about. `listing` is the deal's listing,
 `<profile address>/listing/<id>`. `score` is a number from `"1"` to `"10"`, at most one decimal.
@@ -158,14 +173,16 @@ market that must break becomes a new market, with a new name.
 code from strings.
 
 ```ts
-import { labelOf, loadMarkets, valuesOf } from '@foundationforest/markets'
+import { PERSONAL, labelOf, loadMarkets, valuesOf } from '@foundationforest/markets'
 
 const markets = loadMarkets() // the checkout it sits in, or loadMarkets(dir)
 markets.checkEntry('knitting', 'client', 'listing', body) // null, or why it does not fit
+markets.checkEntry(PERSONAL, 'vouch', body) // the personal profile, which has no role
+markets.labels // labels.json: every label there has ever been
 markets.match(field, a, b) // a is the offer's
 markets.read(field, value) // "Sat, Dec 5 at 10:00"
 markets.read(field, value, { full: true }) // "Saturday, December 5 · 10:00 to 13:00"
-markets.ask('knitting', 'client') // the fields to ask, in order
+markets.ask('knitting', 'client') // the fields to ask, in order; ask(PERSONAL, 'vouch') too
 valuesOf(field, markets.lists) // a choice's values
 labelOf(field, 'es', markets.lists) // "Spanish"
 ```
@@ -176,4 +193,4 @@ own way. It gives a line, or with `full` the whole listing, and reads a price fr
 where it is for one spot; skipping dates that have passed is the reader's. For a review,
 `checkEntry` and `ask` take the role reviewed last. `match` and `read` take `{ today }`. A web page
 imports `@foundationforest/markets/browser` and passes the files:
-`loadMarkets({ directory, lists, markets })`.
+`loadMarkets({ directory, labels, lists, markets })`.
