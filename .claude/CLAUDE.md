@@ -4,8 +4,8 @@ here; the standard (`foundationforest/standard`) holds no content fields. Read `
 
 ## Words
 
-Use these words: market, role, label, listing, review, vouch, report, field, piece, rule, suggestion;
-and entry, file, index, directory where needed.
+Use these words: market, role, label, personal profile, listing, review, vouch, report, field, piece,
+rule, suggestion; and entry, file, index, directory where needed.
 
 - piece: one of the eight questions any listing can answer (text, choice, number, price, place,
   date, photo, link). A field is one piece with a name.
@@ -15,6 +15,8 @@ and entry, file, index, directory where needed.
 - listing: an offer or a request; the profile's role says which, by its `listings` value
   (`offers`, `requests`). Always at `listing/<id>`.
 - review, vouch, report: each about one profile, which it names as its subject.
+- personal profile: each person's one profile in no market, labelled `personal`. It holds vouches and
+  reports, nothing else; a vouch fits only there, a report in any profile.
 - feedback: what people say about a profile, its reviews, vouches and reports. A word for docs and
   apps, never a kind.
 - family: markets whose names start with the same word, such as `home-repair` and `home-cleaning`.
@@ -39,8 +41,9 @@ for legal text only. Plain words, no em-dashes.
   posted again, and who must follow, in order: services first, then the app.
 - A session never opens a pull request or acts in another repo, even to protect something live: it
   flags it and waits.
-- Run `build/check.sh` before you push. It writes both `directory.json` and `directory.md` from
-  `markets/*.json`; commit them. Never edit either by hand.
+- Run `build/check.sh` before you push. It writes `directory.json` and `directory.md` from
+  `markets/*.json`, and `labels.json`, every label there has ever been, which only grows: a label on
+  main never leaves it. Commit all three. Never edit any of them by hand.
 - Market files are data, and nothing in one is written only for AIs: the question a person reads in a
   form is what an AI reads. Each doc says what its reader needs, once: the README, in about 600
   words, says what a builder cannot guess, as reasons (why markets are narrow, why a name is costly
