@@ -103,7 +103,7 @@ test('each field is one of the eight pieces, and each rule is kept to the pieces
     said((m) => {
       m.listing.yarns.values = ['merino']
       m.listing.yarns.unit = 'days'
-      m.listing.yarns.per = ['item']
+      m.listing.yarns.hourly = true
       m.listing.price.several = true
       m.listing.chest.unit = 'inches'
       m.listing.shop.several = 'yes'
@@ -112,17 +112,24 @@ test('each field is one of the eight pieces, and each rule is kept to the pieces
       `/listing/chest/unit must be one of ${UNITS.map((u) => JSON.stringify(u)).join(', ')}`,
       '/listing/yarns: "values" is only for a choice field',
       '/listing/yarns: "unit" is only for a number field',
-      '/listing/yarns: "per" is only for a price field',
-      '/listing/price must not hold "several": a price is always several',
-      '/listing/shop/several must be true, or left out',
+      '/listing/yarns: "hourly" is only for a price field',
+      '/listing/price must not hold "several": a price is one answer, and another price is another listing',
+      '/listing/shop/several must be true, a list of roles, or left out',
     ),
   )
 })
 
-test('a price is never per visit, session or lesson, whose length is unknown', () => {
-  const container = 'must not be visit, session or lesson: its length is unknown, so a price per one compares with no price per hour; a price for time is per hour, for a length'
-  assert.equal(said((m) => m.listing.price.per.push('session')), of(`/listing/price/per/2 ${container}`))
-  assert.equal(said((m) => (m.listing.deposit.per = ['visit', 'lesson'])), of(`/listing/deposit/per/0 ${container}`, `/listing/deposit/per/1 ${container}`))
+test('a price is per hour only where its field is hourly, and opens per hour only there', () => {
+  assert.equal(said((m) => (m.listing.price.per = ['hour', 'day'])), of('/listing/price: unknown key "per"'))
+  assert.equal(said((m) => (m.listing.deposit.hourly = 'yes')), of('/listing/deposit/hourly must be true, or left out'))
+  assert.equal(said((m) => (m.listing.deposit.ask.start = { per: 'hour' })), of('/listing/deposit/ask/start: "per" opens a price per hour, and deposit is not hourly: it takes only a price for the whole deal'))
+  assert.equal(said((m) => (m.listing.price.ask.as.client.start = { per: 'day' })), of('/listing/price/ask/as/client/start/per must be "hour", or left out: a price is per hour or for the whole deal'))
+})
+
+test('several names roles of the market, and roles the field is for', () => {
+  assert.equal(said((m) => (m.listing.size.several = ['knitter', 'seller'])), of('/listing/size/several: "seller" is not a role here: the roles are knitter, client'))
+  assert.equal(said((m) => (m.listing.photos.several = ['client'])), of('/listing/photos/several: "client" is not a role photos is for: its roles are knitter'))
+  for (const several of [[], ['knitter', 'knitter'], false, 'knitter']) assert.equal(said((m) => (m.listing.size.several = several)), of('/listing/size/several must be true, a list of roles, or left out'), JSON.stringify(several))
 })
 
 test("a choice's values are its own list, or the name of a shared list in build/lists.json", () => {
@@ -161,13 +168,15 @@ test('suggestions are checked only to be well formed: each key for the piece it 
       m.listing.kind.ask.long = true
       m.listing.chest.ask.labels = { '100': 'One hundred' }
       m.listing.yarns.ask.start = { radiusKm: 5 }
-      m.listing.area.ask.as.client.start = { way: 'weekly' }
+      m.listing.area.ask.as.client.start = { way: 'day' }
+      m.listing.kind.ask.start = { per: 'hour' }
       m.listing.due.ask.start = { range: true, hours: true }
       m.listing.size.ask.labels.xxl = 'XXL'
       m.listing.area.ask.as.seller = { question: 'Where is your shop?' }
     }),
     of(
       '/listing/kind/ask: "long" is only for a text field',
+      '/listing/kind/ask/start: "per" is only for a price field',
       '/listing/size/ask/labels: "xxl" is not one of size\'s values',
       '/listing/chest/ask: "labels" is only for a choice field',
       '/listing/yarns/ask/start: "radiusKm" is only for a place field',
@@ -178,7 +187,7 @@ test('suggestions are checked only to be well formed: each key for the piece it 
   )
   assert.equal(said((m) => (m.listing.kind.ask.lable = 'Kind')), of('/listing/kind/ask: unknown key "lable"'))
   assert.equal(said((m) => (m.listing.area.ask.start = {})), of('/listing/area/ask/start must not be empty'))
-  assert.equal(said((m) => (m.listing.meet.ask.start.way = 'monthly')), of('/listing/meet/ask/start/way must be one of "day", "from-to", "until", "weekly"'))
+  assert.equal(said((m) => (m.listing.meet.ask.start.way = 'monthly')), of('/listing/meet/ask/start/way must be one of "day", "from-to"'))
   assert.equal(said((m) => (m.listing.meet.ask.start.hours = 'part')), of('/listing/meet/ask/start/hours must be true, or left out'))
   assert.equal(said((m) => (m.listing.price.ask.as.client.label = '')), of('/listing/price/ask/as/client/label must be one line of text, not only spaces'))
   // A label for a value of a shared list is one of its values.
@@ -257,10 +266,7 @@ test('a market live on main may grow, and change its suggestions in any way: eac
       m.review.warm = { piece: 'choice', values: ['yes', 'no'], when: { again: ['yes'] } }
     },
     'new-value': (m) => m.listing.kind.values.push('shawl'),
-    'new-per': (m) => {
-      m.listing.price.per.push('pair')
-      m.listing.deposit.per = ['item']
-    },
+    'new-hourly': (m) => (m.listing.deposit.hourly = true),
     'new-role': (m) => m.roles.push({ role: 'shop', listings: 'offers' }),
     'wider-roles': (m) => {
       delete m.listing.photos.roles
@@ -332,7 +338,19 @@ test('a market live on main only grows, on its rules: each of these fails, sayin
       market.listing.languages.values = ['es', 'en', 'xx']
       return market
     }],
-    ['per-gone', (m) => (m.listing.price.per = ['hour']), [`/listing/price/per: "item" is gone: ${posted('listing', 'whose price is per item')}`]],
+    ['hourly-gone', (m) => {
+      delete m.listing.price.hourly
+      delete m.listing.price.ask.as.knitter.start
+    }, [`/listing/price/hourly is gone: ${posted('listing', 'whose price is per hour')}`]],
+    ['several-by-role', (m) => {
+      m.listing.wearer.several = ['client']
+      m.listing.size.several = true
+      m.listing.yarns.several = ['knitter']
+    }, [
+      '/listing/size takes several answers in listings by client, and one answer on main: listings by client already posted that hold size would stop fitting',
+      '/listing/wearer takes one answer in listings by knitter, and several answers on main: listings by knitter already posted that hold wearer would stop fitting',
+      '/listing/yarns takes one answer in listings by client, and several answers on main: listings by client already posted that hold yarns would stop fitting',
+    ]],
     ['unit-changed', (m) => {
       m.listing.days.unit = 'hours'
       delete m.listing.chest.unit

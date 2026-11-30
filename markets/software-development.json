@@ -33,18 +33,16 @@
     },
     "price": {
       "piece": "price",
-      "per": ["hour", "day"],
+      "hourly": true,
       "ask": {
         "label": "Price",
         "as": {
-          "developer": { "question": "What do you charge?", "hint": "Such as 50 an hour, or a price for the whole job." },
-          "client": { "label": "Budget", "question": "What would you pay at most?", "hint": "For the whole job, or such as 400 for 8 hours." }
+          "developer": { "question": "What do you charge?", "hint": "Such as 50 an hour, or a price for the whole job.", "start": { "per": "hour" } },
+          "client": { "label": "Budget", "question": "What would you pay at most?", "hint": "For the whole job, or per hour." }
         }
       }
     },
-    "due": { "piece": "date", "roles": ["client"], "ask": { "label": "Needed by", "question": "When do you need it by?", "start": { "way": "until" } } },
-    "portfolio": { "piece": "link", "roles": ["developer"], "ask": { "label": "Portfolio", "question": "Where can clients see your work?" } },
-    "languages": { "piece": "choice", "values": "languages", "several": true, "ask": { "label": "Languages", "question": "Which languages do you speak?" } }
+    "portfolio": { "piece": "link", "roles": ["developer"], "ask": { "label": "Portfolio", "question": "Where can clients see your work?" } }
   },
-  "preview": ["kind", "price", "due"]
+  "preview": ["kind", "price"]
 }

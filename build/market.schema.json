@@ -15,7 +15,7 @@
     "number": { "description": "A whole number from 1 that no other market holds.", "type": "integer", "minimum": 1 },
     "roles": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/role" } },
     "listing": {
-      "description": "The fields of a listing here, by name. description is one text, price a price and spots one number with no unit, when a market has them; never title or contact, which every listing may hold.",
+      "description": "The fields of a listing here, by name. description is one text, price one price and spots one number with no unit, when a market has them; never title or contact, which every listing may hold.",
       "$ref": "#/$defs/fields",
       "type": "object",
       "properties": {
@@ -62,7 +62,10 @@
       "additionalProperties": false,
       "properties": {
         "piece": { "enum": ["text", "choice", "number", "price", "place", "date", "photo", "link"] },
-        "several": { "description": "The field takes a list of answers, each different. Left out: one answer.", "const": true },
+        "several": {
+          "description": "The field takes a list of answers, each different: true for every role, or from the roles listed. Left out: one answer.",
+          "oneOf": [{ "const": true }, { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/word" } }]
+        },
         "roles": { "description": "The roles the field is for: in listing, whose listings hold it; in review, whose reviews do. Left out: every role.", "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/word" } },
         "when": {
           "description": "The field applies only when each choice field named holds one of the values listed.",
@@ -78,19 +81,13 @@
           ]
         },
         "unit": { "description": "For a number that measures: what it measures in.", "enum": ["minutes", "hours", "days", "years", "centimetres", "square-metres"] },
-        "per": {
-          "description": "For a price: what its amount may be for. Left out: always the whole deal. Never visit, session or lesson, whose length is unknown: a price for time is per hour, for a length.",
-          "type": "array",
-          "minItems": 1,
-          "uniqueItems": true,
-          "items": { "$ref": "#/$defs/word", "not": { "enum": ["visit", "session", "lesson"] } }
-        },
+        "hourly": { "description": "For a price: it may be per hour. Left out: always for the whole deal.", "const": true },
         "ask": { "$ref": "#/$defs/ask" }
       },
       "allOf": [
         { "if": { "required": ["piece"], "properties": { "piece": { "const": "choice" } } }, "then": { "required": ["values"] }, "else": { "not": { "required": ["values"] } } },
         { "if": { "required": ["piece"], "properties": { "piece": { "const": "number" } } }, "else": { "not": { "required": ["unit"] } } },
-        { "if": { "required": ["piece"], "properties": { "piece": { "const": "price" } } }, "else": { "not": { "required": ["per"] } } },
+        { "if": { "required": ["piece"], "properties": { "piece": { "const": "price" } } }, "else": { "not": { "required": ["hourly"] } } },
         { "if": { "required": ["piece"], "properties": { "piece": { "const": "price" } } }, "then": { "not": { "required": ["several"] } } }
       ]
     },
@@ -120,15 +117,16 @@
       }
     },
     "start": {
-      "description": "Where the input opens: a place's radiusKm, a date's way and whether it asks clock times, a number as a range. Each key left out: the field's, else the piece's own.",
+      "description": "Where the input opens: a place's radiusKm, a date's way and whether it asks clock times, a number as a range, a price per hour. Each key left out: the field's, else the piece's own.",
       "type": "object",
       "minProperties": 1,
       "additionalProperties": false,
       "properties": {
         "radiusKm": { "type": "integer", "minimum": 0 },
-        "way": { "enum": ["day", "from-to", "until", "weekly"] },
+        "way": { "enum": ["day", "from-to"] },
         "hours": { "const": true },
-        "range": { "const": true }
+        "range": { "const": true },
+        "per": { "description": "For a price that may be per hour: it opens per hour. Left out: as a total.", "const": "hour" }
       }
     }
   }

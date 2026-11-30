@@ -37,16 +37,15 @@
         "as": { "tutor": { "question": "Which levels do you teach?" }, "student": { "question": "What level is it for?" } }
       }
     },
-    "mode": {
+    "where": {
       "piece": "choice",
       "values": ["in-person", "online"],
       "several": true,
-      "ask": { "label": "Online or in person", "as": { "tutor": { "question": "Do you teach online or in person?" }, "student": { "question": "Online or in person?" } } }
+      "ask": { "label": "Where", "as": { "tutor": { "question": "Do you teach online or in person?" }, "student": { "question": "Online or in person?" } } }
     },
     "area": {
       "piece": "place",
-      "several": true,
-      "when": { "mode": ["in-person"] },
+      "when": { "where": ["in-person"] },
       "ask": {
         "label": "Area",
         "as": {
@@ -57,21 +56,16 @@
     },
     "price": {
       "piece": "price",
-      "per": ["hour", "month"],
+      "hourly": true,
       "ask": {
         "label": "Price",
+        "start": { "per": "hour" },
         "as": {
-          "tutor": { "question": "What do you charge?", "hint": "Such as 20 an hour, or 15 for 45 minutes. For a month, say in its note how many lessons." },
-          "student": { "label": "Budget", "question": "What would you pay at most?", "hint": "Such as 15 for 45 minutes, which also says how long a lesson is." }
+          "tutor": { "question": "What do you charge?", "hint": "Such as 20 an hour. A pack of lessons goes in the description." },
+          "student": { "label": "Budget", "question": "What would you pay at most?", "hint": "Such as 20 an hour." }
         }
       }
-    },
-    "days": {
-      "piece": "date",
-      "several": true,
-      "ask": { "label": "Days and times", "start": { "way": "weekly", "hours": true }, "as": { "tutor": { "question": "When do you teach?" }, "student": { "question": "When can the lessons be?" } } }
-    },
-    "languages": { "piece": "choice", "values": "languages", "several": true, "ask": { "label": "Languages", "question": "Which languages do you speak?" } }
+    }
   },
-  "preview": ["subjects", "taughtLanguages", "levels", "mode", "area", "price"]
+  "preview": ["subjects", "taughtLanguages", "levels", "where", "area", "price"]
 }

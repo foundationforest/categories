@@ -100,18 +100,19 @@ const PLAIN: { [schemaPath: string]: string } = {
   '#/properties/listing/properties/spots/properties/piece/const': 'must be "number": spots is a shared name, how many places an offer has or how many people a request is for',
   '#/properties/listing/properties/spots/allOf/0/not': 'must not hold "several": spots is a shared name, one whole number',
   '#/properties/listing/properties/spots/allOf/1/not': 'must not hold "unit": spots is a shared name, a count of places',
+  '#/$defs/start/properties/per/const': 'must be "hour", or left out: a price is per hour or for the whole deal',
 }
 /** The same, for a field, whose paths ajv gives from the field's own schema. */
 const PLAIN_FIELD: { [schemaPath: string]: string } = {
-  '#/allOf/3/then/not': 'must not hold "several": a price is always several',
+  '#/allOf/3/then/not': 'must not hold "several": a price is one answer, and another price is another listing',
   '#/properties/values/oneOf': 'must be a list of values, or the name of a list in build/lists.json',
-  '#/properties/per/items/not': 'must not be visit, session or lesson: its length is unknown, so a price per one compares with no price per hour; a price for time is per hour, for a length',
+  '#/properties/several/oneOf': 'must be true, a list of roles, or left out',
 }
 /** A field's own path, where ajv's schema paths start from the field's schema. */
 const FIELD = /^\/(listing|review)\/[^/]+(\/|$)/
 const FIELD_ONLY = /^\/(listing|review)\/[^/]+$/
 /** The key each of the field's allOf rules keeps for one piece, and that piece. */
-const KEPT = [['values', 'choice'], ['unit', 'number'], ['per', 'price']] as const
+const KEPT = [['values', 'choice'], ['unit', 'number'], ['hourly', 'price']] as const
 function say(e: ErrorObject): string {
   const at = e.instancePath || 'the file'
   if (e.propertyName !== undefined) {
@@ -139,11 +140,11 @@ function say(e: ErrorObject): string {
   return `${at} ${e.message}`
 }
 // Errors that only repeat another: an "if" repeats its "then", a "propertyNames" its name's error, and
-// each way a choice's values fail says again that they fit neither.
-const repeats = (e: ErrorObject) => e.keyword === 'if' || e.keyword === 'propertyNames' || (/^\/(listing|review)\/[^/]+\/values(\/|$)/.test(e.instancePath) && e.keyword !== 'oneOf')
+// each way a choice's values, or a field's several, fail says again that they fit neither.
+const repeats = (e: ErrorObject) => e.keyword === 'if' || e.keyword === 'propertyNames' || (/^\/(listing|review)\/[^/]+\/(values|several)(\/|$)/.test(e.instancePath) && e.keyword !== 'oneOf')
 
 /** The keys a start may hold, by piece, since each opens one piece's input. */
-const STARTS: { [piece: string]: string[] } = { place: ['radiusKm'], date: ['way', 'hours'], number: ['range'] }
+const STARTS: { [piece: string]: string[] } = { place: ['radiusKm'], date: ['way', 'hours'], number: ['range'], price: ['per'] }
 
 // 1 and 2: each market file.
 const files = existsSync(root('markets')) ? readdirSync(root('markets')).filter((f) => f.endsWith('.json')).sort() : []
@@ -173,6 +174,11 @@ for (const file of files) {
       if (!isObject(field)) continue
       const here = `${at}/${name}`
       for (const role of list(field.roles)) isRole(`${here}/roles`, role)
+      // several by role: each a role of the market's, and one the field is for, or it could never hold a list.
+      for (const role of list(field.several)) {
+        isRole(`${here}/several`, role)
+        if (words.includes(role) && Array.isArray(field.roles) && !field.roles.includes(role)) report(where, `${here}/several: "${role}" is not a role ${name} is for: its roles are ${field.roles.join(', ')}`)
+      }
       if (typeof field.values === 'string' && WORD.test(field.values) && !(isObject(lists) && isObject(lists[field.values]))) {
         report(where, `${here}/values: "${field.values}" is not a list in build/lists.json`)
       }
@@ -192,6 +198,7 @@ for (const file of files) {
         for (const key of Object.keys(isObject(start) ? start : {})) {
           const piece = Object.keys(STARTS).find((p) => STARTS[p]!.includes(key))
           if (piece && field.piece !== piece) report(where, `${path}: "${key}" is only for a ${piece} field`)
+          else if (key === 'per' && field.hourly !== true) report(where, `${path}: "per" opens a price per hour, and ${name} is not hourly: it takes only a price for the whole deal`)
         }
       }
 
@@ -332,21 +339,30 @@ if (MAIN !== undefined) {
           continue
         }
         const holds = (several: unknown) => (several ? 'several answers' : 'one answer')
-        if (Boolean(is.several) !== Boolean(field.several)) broke(`${at} takes ${holds(is.several)}, and ${holds(field.several)} on main: ${posted} that hold ${key} would stop fitting`)
+        const roleWords = (role: unknown) => (kind === 'listing' ? `listings by ${role}` : `reviews of ${role}`)
+        // several: one answer or a list, from each role as on main, or what each posted stops fitting.
+        if (!Array.isArray(field.several) && !Array.isArray(is.several)) {
+          if (Boolean(is.several) !== Boolean(field.several)) broke(`${at} takes ${holds(is.several)}, and ${holds(field.several)} on main: ${posted} that hold ${key} would stop fitting`)
+        } else {
+          const from = (f: any, role: unknown) => f.several === true || list(f.several).includes(role)
+          for (const role of list(field.roles ?? words(was))) {
+            if (words(now).includes(role) && from(is, role) !== from(field, role)) {
+              broke(`${at} takes ${holds(from(is, role))} in ${roleWords(role)}, and ${holds(from(field, role))} on main: ${roleWords(role)} already posted that hold ${key} would stop fitting`)
+            }
+          }
+        }
         const nowValues = valuesOf(is)
         for (const value of valuesOf(field, listsMain)) {
           if (!nowValues.includes(value)) broke(`${at}/values: ${JSON.stringify(value)} is gone: ${posted} whose ${key} ${field.several ? 'holds' : 'is'} ${value} would stop fitting`)
         }
-        for (const per of list(field.per)) {
-          if (!list(is.per).includes(per)) broke(`${at}/per: ${JSON.stringify(per)} is gone: ${posted} whose ${key} is per ${per} would stop fitting`)
-        }
+        if (field.hourly === true && is.hourly !== true) broke(`${at}/hourly is gone: ${posted} whose ${key} is per hour would stop fitting`)
         if (is.unit !== field.unit) broke(`${at}/unit is ${is.unit ?? 'none'}, and ${field.unit ?? 'none'} on main: ${posted} that hold ${key} would keep their number and change its meaning`)
         // roles: the roles it applied to, which a role gone from the market, said above, leaves.
         const wasFor = list(field.roles ?? words(was))
         const nowFor = list(is.roles ?? words(now))
         for (const role of wasFor) {
           if (!nowFor.includes(role) && words(now).includes(role)) {
-            broke(`${at}/roles: ${role} is left out: ${kind === 'listing' ? `listings by ${role}` : `reviews of ${role}`} already posted that hold ${key} would stop fitting`)
+            broke(`${at}/roles: ${role} is left out: ${roleWords(role)} already posted that hold ${key} would stop fitting`)
           }
         }
         // when: no field named that was not, and each value still listed.

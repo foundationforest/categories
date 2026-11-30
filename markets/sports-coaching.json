@@ -71,25 +71,24 @@
       "ask": { "label": "Level", "as": { "coach": { "question": "Which levels do you coach?" }, "student": { "question": "What level is it for?" } } }
     },
     "ages": {
-      "piece": "number",
-      "unit": "years",
+      "piece": "choice",
+      "values": ["children", "teens", "adults"],
       "several": true,
       "ask": {
         "label": "Ages",
-        "hint": "Adults are 18 and over.",
-        "as": { "coach": { "question": "Which ages do you coach?", "start": { "range": true } }, "student": { "question": "How old is each learner?" } }
+        "labels": { "children": "children (under 13)", "teens": "teens (13 to 17)", "adults": "adults (18 and over)" },
+        "as": { "coach": { "question": "Which ages do you coach?" }, "student": { "question": "How old are the learners?" } }
       }
     },
-    "mode": {
+    "where": {
       "piece": "choice",
       "values": ["in-person", "online"],
       "several": true,
-      "ask": { "label": "Online or in person", "as": { "coach": { "question": "Do you coach online or in person?" }, "student": { "question": "Online or in person?" } } }
+      "ask": { "label": "Where", "as": { "coach": { "question": "Do you coach online or in person?" }, "student": { "question": "Online or in person?" } } }
     },
     "area": {
       "piece": "place",
-      "several": true,
-      "when": { "mode": ["in-person"] },
+      "when": { "where": ["in-person"] },
       "ask": {
         "label": "Area",
         "as": {
@@ -100,22 +99,25 @@
     },
     "price": {
       "piece": "price",
-      "per": ["hour", "week", "month"],
+      "hourly": true,
       "ask": {
         "label": "Price per learner",
+        "start": { "per": "hour" },
         "as": {
-          "coach": { "question": "What do you charge?", "hint": "Such as 30 an hour, or 25 for 45 minutes. For a week or a month, say in its note how many sessions." },
-          "student": { "label": "Budget per learner", "question": "What would you pay at most?", "hint": "Such as 25 for 45 minutes, which also says how long a session is." }
+          "coach": { "question": "What do you charge?", "hint": "Such as 30 an hour. A course or a pack of sessions goes in the description." },
+          "student": { "label": "Budget per learner", "question": "What would you pay at most?", "hint": "Such as 30 an hour." }
         }
       }
     },
     "days": {
       "piece": "date",
       "several": true,
+      "roles": ["coach"],
       "ask": {
-        "label": "Days and times",
-        "start": { "way": "weekly", "hours": true },
-        "as": { "coach": { "question": "When do you coach?" }, "student": { "question": "When can the sessions be?" } }
+        "label": "When",
+        "question": "When are your group classes?",
+        "hint": "Only for group classes: times for one learner are agreed in messages.",
+        "start": { "way": "day", "hours": true }
       }
     },
     "spots": {
@@ -126,5 +128,5 @@
       }
     }
   },
-  "preview": ["sports", "levels", "ages", "mode", "area", "price"]
+  "preview": ["sports", "levels", "ages", "where", "area", "price"]
 }

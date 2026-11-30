@@ -15,7 +15,7 @@
       "ask": {
         "label": "Description",
         "long": true,
-        "as": { "guide": { "question": "What should a guest know before writing to you?", "hint": "Such as where it goes, and what guests see." }, "guest": { "question": "What should a guide know before writing to you?" } }
+        "as": { "guide": { "question": "What should a guest know before writing to you?", "hint": "Such as where it goes, how long it takes, and what guests see." }, "guest": { "question": "What should a guide know before writing to you?" } }
       }
     },
     "kind": {
@@ -28,11 +28,10 @@
       "piece": "choice",
       "values": ["shared", "private"],
       "several": true,
-      "ask": { "label": "Shared or private", "as": { "guide": { "question": "Do you give shared or private tours?" }, "guest": { "question": "Shared or private?" } } }
+      "ask": { "label": "Group", "as": { "guide": { "question": "Do you give shared or private tours?" }, "guest": { "question": "Shared or private?" } } }
     },
     "area": {
       "piece": "place",
-      "several": true,
       "ask": {
         "label": "Area",
         "as": {
@@ -45,8 +44,8 @@
       "piece": "date",
       "several": true,
       "ask": {
-        "label": "Days and times",
-        "as": { "guide": { "question": "When do your tours start?", "start": { "way": "weekly", "hours": true } }, "guest": { "question": "When can the tour be?", "start": { "way": "from-to" } } }
+        "label": "When",
+        "as": { "guide": { "question": "When do your tours start?", "start": { "way": "day", "hours": true } }, "guest": { "question": "When can the tour be?", "start": { "way": "from-to" } } }
       }
     },
     "languages": {
@@ -57,24 +56,15 @@
     },
     "price": {
       "piece": "price",
-      "per": ["person", "hour"],
       "ask": {
         "label": "Price",
         "as": {
-          "guide": { "question": "What do you charge?", "hint": "Such as 25 a person, or 40 an hour for a private tour." },
-          "guest": { "label": "Budget", "question": "What would you pay at most?" }
+          "guide": { "question": "What do you charge?", "hint": "For each guest, such as 25." },
+          "guest": { "label": "Budget", "question": "What would you pay at most?", "hint": "For each of you." }
         }
       }
     },
     "photos": { "piece": "photo", "several": true, "roles": ["guide"], "ask": { "label": "Photos", "question": "Any photos from your tours?" } },
-    "tourHours": {
-      "piece": "number",
-      "unit": "hours",
-      "ask": {
-        "label": "Tour length",
-        "as": { "guide": { "question": "How long is a tour?" }, "guest": { "question": "How long should it be?", "hint": "Your limit, such as up to 3.", "start": { "range": true } } }
-      }
-    },
     "spots": {
       "piece": "number",
       "ask": { "label": "Group size", "as": { "guide": { "question": "How many people can join?", "hint": "Your limit, such as 12." }, "guest": { "question": "How many of you are coming?" } } }

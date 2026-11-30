@@ -29,7 +29,6 @@
     },
     "area": {
       "piece": "place",
-      "several": true,
       "ask": {
         "label": "Area",
         "as": {
@@ -41,25 +40,30 @@
     "days": {
       "piece": "date",
       "several": true,
-      "ask": {
-        "label": "Days and times",
-        "start": { "way": "weekly", "hours": true },
-        "as": { "cleaner": { "question": "When do you work?" }, "client": { "question": "When should they come?", "start": { "way": "day", "hours": true } } }
-      }
+      "roles": ["client"],
+      "ask": { "label": "When", "question": "When should they come?", "start": { "way": "day", "hours": true } }
     },
     "price": {
       "piece": "price",
-      "per": ["hour", "day"],
+      "hourly": true,
       "ask": {
         "label": "Price",
         "as": {
-          "cleaner": { "question": "What do you charge?", "hint": "Such as 15 an hour. A minimum, such as at least 2 hours, goes in its note." },
-          "client": { "label": "Budget", "question": "What would you pay at most?", "hint": "Such as 60 for 3 hours, which also says how long the job is." }
+          "cleaner": { "question": "What do you charge?", "hint": "Such as 15 an hour. A minimum, such as 2 hours, goes in the description.", "start": { "per": "hour" } },
+          "client": { "label": "Budget", "question": "What would you pay at most?", "hint": "For the whole clean, or per hour." }
         }
       }
     },
-    "bringsSupplies": { "piece": "choice", "values": ["yes", "no"], "roles": ["cleaner"], "ask": { "label": "Brings supplies", "question": "Do you bring your own supplies?" } },
-    "needsSupplies": { "piece": "choice", "values": ["yes", "no"], "roles": ["client"], "ask": { "label": "Bring supplies", "question": "Should the cleaner bring supplies?" } }
+    "supplies": {
+      "piece": "choice",
+      "values": ["yes", "no"],
+      "ask": {
+        "as": {
+          "cleaner": { "label": "Brings supplies", "question": "Do you bring your own supplies?" },
+          "client": { "label": "Bring supplies", "question": "Should the cleaner bring supplies?", "hint": "Leave it out if either is fine." }
+        }
+      }
+    }
   },
   "preview": ["jobs", "area", "days", "price"]
 }
