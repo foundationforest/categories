@@ -80,7 +80,7 @@
         "as": { "coach": { "question": "Which ages do you coach?" }, "student": { "question": "How old are the learners?" } }
       }
     },
-    "where": {
+    "mode": {
       "piece": "choice",
       "values": ["in-person", "online"],
       "several": true,
@@ -88,7 +88,7 @@
     },
     "area": {
       "piece": "place",
-      "when": { "where": ["in-person"] },
+      "when": { "mode": ["in-person"] },
       "ask": {
         "label": "Area",
         "as": {
@@ -128,5 +128,5 @@
       }
     }
   },
-  "preview": ["sports", "levels", "ages", "where", "area", "price"]
+  "preview": ["sports", "levels", "ages", "mode", "area", "price"]
 }
