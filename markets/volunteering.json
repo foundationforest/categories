@@ -38,7 +38,7 @@
         "as": { "organizer": { "question": "What help do you need?" }, "volunteer": { "question": "What help can you give?" } }
       }
     },
-    "where": {
+    "mode": {
       "piece": "choice",
       "values": ["in-person", "online"],
       "several": true,
@@ -46,7 +46,7 @@
     },
     "area": {
       "piece": "place",
-      "when": { "where": ["in-person"] },
+      "when": { "mode": ["in-person"] },
       "ask": {
         "label": "Area",
         "as": {
@@ -77,5 +77,5 @@
     },
     "photos": { "piece": "photo", "several": true, "roles": ["organizer"], "ask": { "label": "Photos", "question": "Any photos of the place or past help?" } }
   },
-  "preview": ["help", "where", "area", "days", "photos"]
+  "preview": ["help", "mode", "area", "days", "photos"]
 }

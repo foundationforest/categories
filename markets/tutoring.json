@@ -37,7 +37,7 @@
         "as": { "tutor": { "question": "Which levels do you teach?" }, "student": { "question": "What level is it for?" } }
       }
     },
-    "where": {
+    "mode": {
       "piece": "choice",
       "values": ["in-person", "online"],
       "several": true,
@@ -45,7 +45,7 @@
     },
     "area": {
       "piece": "place",
-      "when": { "where": ["in-person"] },
+      "when": { "mode": ["in-person"] },
       "ask": {
         "label": "Area",
         "as": {
@@ -67,5 +67,5 @@
       }
     }
   },
-  "preview": ["subjects", "taughtLanguages", "levels", "where", "area", "price"]
+  "preview": ["subjects", "taughtLanguages", "levels", "mode", "area", "price"]
 }
