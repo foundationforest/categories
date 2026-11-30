@@ -18,12 +18,12 @@ export type Unit = (typeof UNITS)[number]
 export const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const
 export type Weekday = (typeof WEEKDAYS)[number]
 
-/** The ways a date's input may open: one day, from one day to another, until a day, or weekly. */
-export const WAYS = ['day', 'from-to', 'until', 'weekly'] as const
+/** The ways a date's input may open: days, which an app may offer to repeat each week, or from one day to another. */
+export const WAYS = ['day', 'from-to'] as const
 export type Way = (typeof WAYS)[number]
 
-/** Where an input opens: a place's size, a date's way and whether it asks clock times, and a number as a range. */
-export type Start = { radiusKm?: number; way?: Way; hours?: boolean; range?: boolean }
+/** Where an input opens: a place's size, a date's way and whether it asks clock times, a number as a range, and a price per hour. */
+export type Start = { radiusKm?: number; way?: Way; hours?: boolean; range?: boolean; per?: typeof HOUR }
 /** The words a field asks with, for every role or for one. */
 export type Words = { label?: string; question?: string; hint?: string; start?: Start }
 /** A field's suggestions: how to ask for it. Never checked against an entry; any program may ignore them. */
@@ -36,13 +36,15 @@ export type Ask = Words & {
 /** A field: one piece with a name. Every key but ask is a rule, checked against each entry. */
 export type Field = {
   piece: Piece
-  several?: true
+  /** A list of answers: from every role, or only from the roles it names. */
+  several?: true | string[]
   roles?: string[]
   when?: { [field: string]: string[] }
   /** For a choice: its own list, or the name of a shared list in build/lists.json. */
   values?: string[] | string
   unit?: Unit
-  per?: string[]
+  /** For a price: it may be per hour. Left out: always for the whole deal. */
+  hourly?: true
   ask?: Ask
 }
 export type Fields = { [name: string]: Field }
@@ -79,17 +81,16 @@ export type Kind = (typeof KINDS)[number]
 // How each piece is written, for programs that type their answers.
 /** One number as decimal text, or from one to another, either end left out for no limit. */
 export type NumberValue = string | { from?: string; to?: string }
-/** A price: an amount for a whole deal, or for `count` of its `per`, 1 when left out; per hour, `count` is the length, such as "0.75" for 45 minutes. */
-export type PriceValue = { amount: string; currency: string; per?: string; count?: string; note?: string }
-/** The one per whose count may be a fraction: a price for time is an amount for a length in hours. */
+/** A price: one amount, for the whole deal, or per hour where its field is hourly. In a listing that may hold spots, for one spot. */
+export type PriceValue = { amount: string; currency: string; per?: typeof HOUR }
+/** The one thing a price may be per: only an hour compares across sellers. */
 const HOUR = 'hour'
 export type PlaceValue = { lat: string; lon: string; radiusKm: number }
-/** A date answer; in a listing that may hold spots, it may hold its own spots, which win for that time. */
-export type DateValue = ({ on: string } | { from?: string; to?: string } | { every: Weekday[]; from?: string; to?: string }) & {
+/** A date answer: one day, weekdays every week, or from one day to another; with hours if wanted. */
+export type DateValue = ({ on: string } | { every: Weekday[]; from?: string; to?: string } | { from: string; to: string }) & {
   start?: string
   end?: string
   zone?: string
-  spots?: string
 }
 /** The listing field the format knows by name for capacity: how many places an offer has, or how many people a request is for. */
 const SPOTS = 'spots'
@@ -126,7 +127,7 @@ export const SHARED: { [kind in Kind]: Fields } = {
   },
 }
 
-/** Spots, a listing's and a date's own: one whole number from 0. */
+/** Spots: one whole number from 0. */
 const SPOTS_FITS = /^(0|[1-9][0-9]*)$/
 const SPOTS_TAKES = 'one whole number from 0 as decimal text, such as "4", where "0" is full'
 /** What a name the format knows takes beyond its piece, by kind. */
@@ -165,8 +166,10 @@ export type Asked = Field & {
   /** The role's question, or else the field's, or else its label. */
   question: string
   hint?: string
-  /** Where the input opens, for a place, a date and a number: the role's over the field's, over the piece's own, key by key. */
+  /** Where the input opens, for a place, a date, a number and a price: the role's over the field's, over the piece's own, key by key. */
   start?: Start
+  /** For a price in a listing by a role spots is for: the price is for one spot, and read says each. */
+  each?: true
   /** For a choice: each value, with how it reads. */
   choices?: Array<{ value: string; label: string }>
   /** How an answer is written, in plain words, as checkEntry says it. */
@@ -174,8 +177,11 @@ export type Asked = Field & {
 }
 /** A field with its name, as ask gives it and as match takes it. */
 export type Named = Field & { name: string }
-/** The day to read from, as YYYY-MM-DD: today by default, in the program's own zone. */
-export type Options = { today?: string }
+/**
+ * The day to read from, as YYYY-MM-DD: today by default, in the program's own zone; and for read, `full` for
+ * the full listing, or else a line, such as a card's or a search result's.
+ */
+export type Options = { today?: string; full?: boolean }
 
 export type Markets = {
   /** directory.json, as the checkout holds it. */
@@ -200,15 +206,16 @@ export type Markets = {
   /**
    * Whether two answers of `field`, ones that fit, match, as build/README.md says for each piece. `field` holds its
    * name, as ask gives it, since spots is known by its name; without one, match throws. `a` is the offer's and `b`
-   * the request's, for a price, for spots and for a date's own spots; a note is never matched. An answer left out
-   * matches anything. It compares one field: how fields combine is each index's choice.
+   * the request's, for a price and for spots. An answer left out matches anything. It compares one field: how
+   * fields combine is each index's choice.
    */
   match(field: Named, a: unknown, b: unknown, options?: Options): boolean
   /**
-   * How an answer of `field`, one that fits, reads in plain English, the zone left out. A helper, not part of the
-   * standard: a program may word things its own way.
+   * How an answer of `field`, one that fits, reads in plain English, the zone left out: as a line, or with
+   * `full` as the full listing shows it. A price of a field as ask gives it reads each where it is for one spot.
+   * A helper, not part of the standard: a program may word things its own way.
    */
-  read(field: Field, value: unknown, options?: Options): string
+  read(field: Field | Asked, value: unknown, options?: Options): string
 }
 
 const isObject = (v: unknown): v is { [key: string]: unknown } => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -224,8 +231,14 @@ export const wordsOf = (value: string) => capital(value.replaceAll('-', ' '))
 /** A field's name in words, such as "Foot length" for footLength. */
 export const nameWords = (name: string) => capital(name.replace(/([a-z])([A-Z0-9])/g, '$1 $2').toLowerCase())
 
-/** Whether a field takes several answers: when it says so, and a price always. */
-const isSeveral = (field: Field) => field.several === true || field.piece === 'price'
+/** A field's answers as a list: one answer is never a list, so a list is several. */
+const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : [value])
+/** A field as one role writes it: several when it names that role, or every role; with no role, as it is. */
+const forRole = (field: Field, role: string | undefined): Field => {
+  if (!Array.isArray(field.several) || role === undefined) return field
+  const { several, ...rest } = field
+  return several.includes(role) ? { ...rest, several: true } : rest
+}
 
 /** Whether two values are the same: lists item by item, objects key by key. */
 const equal = (a: unknown, b: unknown): boolean => {
@@ -243,11 +256,9 @@ const distinct = (items: unknown[]): boolean => items.every((item, i) => items.f
 
 const DECIMAL = /^-?(0|[1-9][0-9]*)(\.[0-9]+)?$/
 const AMOUNT = /^(0|[1-9][0-9]*)(\.[0-9]+)?$/
-const WHOLE = /^[1-9][0-9]*$/
 const CURRENCY = /^[A-Z]{3}$/
 const LAT = /^-?(90(\.0+)?|[1-8]?[0-9](\.[0-9]+)?)$/
 const LON = /^-?(180(\.0+)?|(1[0-7][0-9]|[1-9]?[0-9])(\.[0-9]+)?)$/
-const LINE = /^[^\r\n]*\S[^\r\n]*$/
 const SHA256 = /^[0-9a-f]{64}$/
 const LINK = /^https?:\/\/[^\s/?#]+([/?#]\S*)?$/
 const DAY = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/
@@ -326,8 +337,8 @@ const moment = (zone: string, n: number, minutes: number): number => {
   return local - (fits.length ? Math.max(...fits) : before) * 60_000
 }
 
-/** One answer of a field, as its piece writes it; a date with its own spots when `spots` says it may. */
-const fitsOne = (field: Field, v: unknown, lists: Lists, spots = false): boolean => {
+/** One answer of a field, as its piece writes it. */
+const fitsOne = (field: Field, v: unknown, lists: Lists): boolean => {
   switch (field.piece) {
     case 'text':
       return typeof v === 'string'
@@ -338,30 +349,23 @@ const fitsOne = (field: Field, v: unknown, lists: Lists, spots = false): boolean
     case 'price':
       return (
         isObject(v) &&
-        only(v, ['amount', 'currency', 'per', 'count', 'note']) &&
+        only(v, ['amount', 'currency', 'per']) &&
         typeof v.amount === 'string' &&
         AMOUNT.test(v.amount) &&
         typeof v.currency === 'string' &&
         CURRENCY.test(v.currency) &&
-        (!has(v, 'per') || (typeof v.per === 'string' && (field.per ?? []).includes(v.per))) &&
-        (!has(v, 'count') || (has(v, 'per') && isCount(v.per as string, v.count))) &&
-        (!has(v, 'note') || isNote(v.note))
+        (!has(v, 'per') || (field.hourly === true && v.per === HOUR))
       )
     case 'place':
       return isPlace(v)
     case 'date':
-      return isDate(v, spots)
+      return isDate(v)
     case 'photo':
       return typeof v === 'string' && SHA256.test(v)
     case 'link':
       return typeof v === 'string' && LINK.test(v)
   }
 }
-/** A price's count: decimal text, whole and from 1, or per hour any length above 0, such as "0.75" for 45 minutes. */
-const isCount = (per: string, v: unknown): boolean => typeof v === 'string' && (per === HOUR ? AMOUNT.test(v) && Number(v) > 0 : WHOLE.test(v))
-/** A price's note: one line of the person's words, at most NOTE characters, counted as characters, not code units. */
-const NOTE = 80
-const isNote = (v: unknown): boolean => typeof v === 'string' && LINE.test(v) && [...v].length <= NOTE
 const isNumber = (v: unknown): boolean => {
   if (typeof v === 'string') return DECIMAL.test(v)
   if (!isObject(v) || !only(v, ['from', 'to']) || !(has(v, 'from') || has(v, 'to'))) return false
@@ -377,16 +381,15 @@ const isPlace = (v: unknown): boolean =>
   LON.test(v.lon) &&
   Number.isInteger(v.radiusKm) &&
   (v.radiusKm as number) >= 0
-const isDate = (v: unknown, spots: boolean): boolean => {
-  if (!isObject(v) || !only(v, ['on', 'from', 'to', 'every', 'start', 'end', 'zone', ...(spots ? [SPOTS] : [])])) return false
-  if (has(v, SPOTS) && !(typeof v.spots === 'string' && SPOTS_FITS.test(v.spots))) return false
-  // The days: one day, from one day to another with either end left out, or weekdays every week.
+const isDate = (v: unknown): boolean => {
+  if (!isObject(v) || !only(v, ['on', 'from', 'to', 'every', 'start', 'end', 'zone'])) return false
+  // The days: one day; weekdays every week, from and to a day if wanted; or from one day to another, both ends held.
   if (has(v, 'on')) {
     if (has(v, 'from') || has(v, 'to') || has(v, 'every') || Number.isNaN(dayNumber(v.on))) return false
   } else {
-    if (has(v, 'every') && !(Array.isArray(v.every) && v.every.length > 0 && distinct(v.every) && v.every.every((d) => (WEEKDAYS as readonly unknown[]).includes(d)))) return false
-    if (!has(v, 'every') && !has(v, 'from') && !has(v, 'to')) return false
-    const [from, to] = [has(v, 'from') ? dayNumber(v.from) : -Infinity, has(v, 'to') ? dayNumber(v.to) : Infinity]
+    const every = has(v, 'every')
+    if (every && !(Array.isArray(v.every) && v.every.length > 0 && distinct(v.every) && v.every.every((d) => (WEEKDAYS as readonly unknown[]).includes(d)))) return false
+    const [from, to] = [every && !has(v, 'from') ? -Infinity : dayNumber(v.from), every && !has(v, 'to') ? Infinity : dayNumber(v.to)]
     if (Number.isNaN(from) || Number.isNaN(to) || from > to) return false
   }
   // The hours: a start, or a start and an end, with the zone they are in; or none.
@@ -411,11 +414,10 @@ export const labelOf = (field: Field, value: string, lists: Lists, first = true)
 }
 
 /** How a field's answer is written: a known name's own words when it has them, such as score's, or else its piece's. */
-const takesOf = (kind: Kind, key: string, field: Field, spots: boolean): string => meansOf(kind, key)?.takes ?? takes(field, spots)
+const takesOf = (kind: Kind, key: string, field: Field, each: boolean): string => meansOf(kind, key)?.takes ?? takes(field, each)
 
-const NOTE_TAKES = `any few of the person's words to read with that price, one line of at most ${NOTE} characters`
-/** How a field's answer is written, in words; a date with its own spots when `spots` says it may. */
-const takes = (field: Field, spots = false): string => {
+/** How a field's answer is written, in words; a price for one spot when `each` says it is. */
+const takes = (field: Field, each = false): string => {
   const one = (() => {
     switch (field.piece) {
       case 'text':
@@ -424,21 +426,25 @@ const takes = (field: Field, spots = false): string => {
         return typeof field.values === 'string' ? `one of the values in the ${field.values} list` : `one of ${(field.values ?? []).join(', ')}`
       case 'number':
         return 'a number as decimal text, such as "2.5", or { from, to }: two such numbers, from no more than to, either left out for no limit that way'
-      case 'price':
-        return field.per
-          ? `{ amount, currency, per, count, note }: amount as decimal text, currency a code such as USD, per one of ${field.per.join(', ')} if wanted, count, only with a per, how many of it the amount buys, as decimal text, a whole number such as "3"${field.per.includes(HOUR) ? `, or per ${HOUR} any length in hours, such as "0.75" for 45 minutes` : ''}, and note if wanted, ${NOTE_TAKES}`
-          : `{ amount, currency, note }: amount as decimal text, currency a code such as USD, no per or count, and note if wanted, ${NOTE_TAKES}`
+      case 'price': {
+        const what = field.hourly
+          ? `{ amount, currency, per }: amount as decimal text, currency a code such as USD, and per "${HOUR}" for a price per hour, or left out for the whole deal`
+          : '{ amount, currency }: amount as decimal text and currency a code such as USD, for the whole deal'
+        return each ? `${what}; the amount is for one spot` : what
+      }
       case 'place':
         return '{ lat, lon, radiusKm }: lat and lon as decimal text, and radiusKm in whole kilometres'
       case 'date':
-        return `{ on }, { from, to } with either left out, or { every, from, to } with from and to if wanted: days as YYYY-MM-DD, from no later than to, every a list of weekdays, monday to sunday, all seven for hours on any day; and, if wanted, start, and end if wanted, as HH:MM, end not the same as start, with zone, a time zone by name such as Europe/Madrid${spots ? `; and, if wanted, its own spots for that time, ${SPOTS_TAKES}` : ''}`
+        return '{ on }, { every, from, to } with from and to if wanted, or { from, to }: days as YYYY-MM-DD, from no later than to, every a list of weekdays, monday to sunday, all seven for hours on any day; and, if wanted, start, and end if wanted, as HH:MM, end not the same as start, with zone, a time zone by name such as Europe/Madrid'
       case 'photo':
         return 'the SHA-256 of one of the files the body lists in files, in lowercase hex'
       case 'link':
         return 'a web address, starting with https:// or http://'
     }
   })()
-  return isSeveral(field) ? `a list of one or more, each different, each ${one}` : one
+  const list = `a list of one or more, each different, each ${one}`
+  if (Array.isArray(field.several)) return `from ${or(field.several)}, ${list}; from any other role, ${one}`
+  return field.several ? list : one
 }
 
 // Question 2: do two answers match?
@@ -491,16 +497,12 @@ const overlap = ([a1, a2]: Span, [b1, b2]: Span): boolean => {
   return Math.max(a1, b1) < Math.min(a2, b2)
 }
 /**
- * Whether two date answers share a real moment, with room. A time with its own spots "0" is full and
- * meets nothing; where both hold their own spots, `a`'s, the offer's, are at least `b`'s. Each is turned
- * into spans of real time through its zone; an answer with no hours has no zone, and its days are read
- * in the other's. Over the days both may hold, with two on each side for zones and hours past midnight,
- * each day is compared; when those days are more than three weeks, or endless, the week of `today`
- * among them stands for all.
+ * Whether two date answers share a real moment. Each is turned into spans of real time through its zone;
+ * an answer with no hours has no zone, and its days are read in the other's. Over the days both may hold,
+ * with two on each side for zones and hours past midnight, each day is compared; when those days are more
+ * than three weeks, or endless, the week of `today` among them stands for all.
  */
 const datesMeet = (a: DateValue, b: DateValue, today: number): boolean => {
-  if (a.spots === '0' || b.spots === '0') return false
-  if (a.spots !== undefined && b.spots !== undefined && Number(a.spots) < Number(b.spots)) return false
   const [[a1, a2], [b1, b2]] = [daysOf(a), daysOf(b)]
   const [lo, hi] = [Math.max(a1, b1), Math.min(a2, b2)]
   if (lo - hi > 4) return false
@@ -514,8 +516,6 @@ const datesMeet = (a: DateValue, b: DateValue, today: number): boolean => {
   const spansB = spansOf(b, first, last, zoneB)
   return spansOf(a, first, last, zoneA).some((span) => spansB.some((other) => overlap(span, other)))
 }
-/** What one of a price's `per` costs, in its currency. */
-const each = (p: PriceValue) => Number(p.amount) / Number(p.count ?? '1')
 
 // Question 3: how does an answer read?
 
@@ -529,9 +529,6 @@ const UNIT_WORDS: { [unit in Unit]: [string, string] } = {
 }
 /** Decimal text with its thousands grouped, such as 1,300 for 1300. */
 const figure = (text: string) => text.replace(/^(-?)([0-9]+)/, (_, sign: string, whole: string) => sign + whole.replace(/\B(?=([0-9]{3})+$)/g, ','))
-/** A word's plural, by the rules English mostly keeps. */
-const plural = (word: string) =>
-  word === 'person' ? 'people' : /(s|x|z|ch|sh)$/.test(word) ? `${word}es` : /[^aeiou]y$/.test(word) ? `${word.slice(0, -1)}ies` : `${word}s`
 const readNumber = (v: NumberValue, unit?: Unit): string => {
   const words = unit ? UNIT_WORDS[unit] : undefined
   const withUnit = (text: string, many = true) => (words ? `${figure(text)} ${words[many ? 1 : 0]}` : figure(text))
@@ -539,71 +536,101 @@ const readNumber = (v: NumberValue, unit?: Unit): string => {
   if (v.from !== undefined && v.to !== undefined) return v.from === v.to ? withUnit(v.from, Number(v.from) !== 1) : `${figure(v.from)} to ${withUnit(v.to)}`
   return v.from !== undefined ? `${withUnit(v.from, Number(v.from) !== 1)} or more` : `up to ${withUnit(v.to!, Number(v.to) !== 1)}`
 }
-/** A length in hours as people say it: 45 minutes, 90 minutes, 3 hours, 2.5 hours. */
-const readHours = (count: number): string => {
-  if (Number.isInteger(count)) return `${figure(String(count))} ${count === 1 ? 'hour' : 'hours'}`
-  const minutes = Math.round(count * 60)
-  return count < 2 ? `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}` : `${figure(String(count))} hours`
+/** A currency's formatter, by its code, or null where this runtime knows none. */
+const moneyFormats = new Map<string, Intl.NumberFormat | null>()
+/** An amount in its currency as people write it, such as $40, €18.50 or MX$1,300: no cents on a whole amount. */
+const money = (amount: string, currency: string): string => {
+  const decimals = amount.split('.')[1]?.length ?? 0
+  const key = `${currency} ${decimals}`
+  if (!moneyFormats.has(key)) {
+    let format: Intl.NumberFormat | null = null
+    try {
+      const usual = new Intl.NumberFormat('en-US', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2
+      const digits = decimals === 0 ? 0 : Math.max(usual, decimals)
+      format = new Intl.NumberFormat('en-US', { style: 'currency', currency, minimumFractionDigits: decimals === 0 ? 0 : usual, maximumFractionDigits: digits })
+    } catch {
+      format = null
+    }
+    moneyFormats.set(key, format)
+  }
+  const format = moneyFormats.get(key)
+  return format ? format.format(Number(amount)) : `${figure(amount)} ${currency}`
 }
-const readPrice = (p: PriceValue): string => {
-  const cost = `${figure(p.amount)} ${p.currency}`
-  const per = p.per?.replaceAll('-', ' ')
-  const count = Number(p.count ?? '1')
-  // One of a per reads as people say it, 15 an hour, 300 a month; more, as how many it buys, 60 for 3 hours.
-  const said =
-    per === undefined
-      ? cost
-      : count === 1
-        ? `${cost} ${/^(hour|[aeio])/.test(per) ? 'an' : 'a'} ${per}`
-        : p.per === HOUR
-          ? `${cost} for ${readHours(count)}`
-          : `${cost} for ${figure(String(count))} ${per.replace(/\S+$/, plural)}`
-  // A note is any few of the person's words to read with the price, read after it and never matched.
-  return p.note === undefined ? said : `${said} (${p.note})`
-}
+/** A price as people say it: $40, €18 an hour; and for one spot, €25 each, €30 an hour each. */
+const readPrice = (p: PriceValue, each: boolean): string => `${money(p.amount, p.currency)}${p.per === HOUR ? ' an hour' : ''}${each ? ' each' : ''}`
 // A place reads as its numbers. A circle is "in or around here", never "inside this line", so it reads as around.
 const readPlace = (p: PlaceValue): string => (p.radiusKm === 0 ? `${p.lat}, ${p.lon}` : `Around ${p.lat}, ${p.lon}, ${p.radiusKm} km`)
 const readTime = (time: string) => time.replace(/^0(?=[0-9]:)/, '')
-const readDate = (v: DateValue, today: number): string => {
-  const year = dateOf(today).year
-  const day = (text: string, weekday = false) => {
-    const n = dayNumber(text)
-    const { year: y, month, day: d } = dateOf(n)
-    return `${weekday ? `${capital(WEEKDAYS[weekdayOf(n)]!)} ` : ''}${d} ${MONTHS[month - 1]}${y === year ? '' : ` ${y}`}`
+const short = (word: string) => word.slice(0, 3)
+/**
+ * Weekdays as people name a repeat: Every day, Weekdays, Weekends; one or two days in full, Tuesdays and
+ * Thursdays; three or more short, Mon, Wed and Fri, those in a row as a run, Mon to Thu.
+ */
+const readWeekdays = (every: readonly Weekday[]): string => {
+  const days = WEEKDAYS.map((_, d) => d).filter((d) => every.includes(WEEKDAYS[d]!))
+  const are = (...want: number[]) => days.length === want.length && want.every((d, i) => days[i] === d)
+  if (days.length === 7) return 'Every day'
+  if (are(0, 1, 2, 3, 4)) return 'Weekdays'
+  if (are(5, 6)) return 'Weekends'
+  const name = (d: number) => capital(WEEKDAYS[d]!)
+  if (days.length <= 2) return or(days.map((d) => `${name(d)}s`), 'and')
+  const runs: number[][] = []
+  for (const d of days) {
+    const last = runs.at(-1)
+    if (last && last.at(-1) === d - 1) last.push(d)
+    else runs.push([d])
   }
-  const span = (from?: string, to?: string): string => {
-    if (from === undefined) return `until ${day(to!)}`
-    if (to === undefined) return `from ${day(from)}`
-    const [f, t] = [dateOf(dayNumber(from)), dateOf(dayNumber(to))]
-    if (f.year !== t.year) return `${f.day} ${MONTHS[f.month - 1]} ${f.year} to ${t.day} ${MONTHS[t.month - 1]} ${t.year}`
-    const end = `${MONTHS[t.month - 1]}${t.year === year ? '' : ` ${t.year}`}`
-    return f.month === t.month ? `${f.day} to ${t.day} ${end}` : `${f.day} ${MONTHS[f.month - 1]} to ${t.day} ${end}`
+  return or(runs.flatMap((run) => (run.length >= 3 ? [`${short(name(run[0]!))} to ${short(name(run.at(-1)!))}`] : run.map((d) => short(name(d))))), 'and')
+}
+/**
+ * A date as people say it. A line: Sat, Dec 5 at 10:00; Weekends at 10:00; Jun 12 to 18. The full listing:
+ * Saturday, December 5 · 10:00 to 13:00; Weekends · 10:00 to 13:00; June 12 to 18. A repeat names its days,
+ * and its first day when that is after today, never its end. A year shows only on a day a year or more from today.
+ */
+const readDate = (v: DateValue, today: number, full: boolean): string => {
+  const now = dateOf(today)
+  const yearOn = (year: number) => {
+    const date = new Date(0)
+    date.setUTCFullYear(year, now.month - 1, now.day)
+    return date.getTime() / DAY_MS
   }
-  const parts: string[] = []
-  if ('on' in v) parts.push(day(v.on, true))
-  else if ('every' in v) {
-    // Weekdays in week order, three or more in a row as a run: Monday to Friday, then Saturdays.
-    const days = [...v.every].map((d) => WEEKDAYS.indexOf(d)).sort((x, y) => x - y)
-    const groups: number[][] = []
-    for (const d of days) {
-      const last = groups.at(-1)
-      if (last && last.at(-1) === d - 1) last.push(d)
-      else groups.push([d])
+  const [ahead, behind] = [yearOn(now.year + 1), yearOn(now.year - 1)]
+  const far = (n: number) => n >= ahead || n <= behind
+  const month = (m: number) => (full ? MONTHS[m - 1]! : short(MONTHS[m - 1]!))
+  let days: string
+  let from = ''
+  if ('on' in v) {
+    const n = dayNumber(v.on)
+    const { year, month: m, day } = dateOf(n)
+    const weekday = capital(WEEKDAYS[weekdayOf(n)]!)
+    days = `${full ? weekday : short(weekday)}, ${month(m)} ${day}${far(n) ? `, ${year}` : ''}`
+  } else if ('every' in v) {
+    days = readWeekdays(v.every)
+    // A repeat that has not started says when it does, or a reader takes it for this week.
+    if (v.from !== undefined) {
+      let first = dayNumber(v.from)
+      while (!v.every.includes(WEEKDAYS[weekdayOf(first)]!)) first++
+      const { year, month: m, day } = dateOf(first)
+      if (first > today) from = ` from ${month(m)} ${day}${far(first) ? `, ${year}` : ''}`
     }
-    const name = (d: number) => capital(WEEKDAYS[d]!)
-    const named = or(groups.flatMap((g) => (g.length >= 3 ? [`${name(g[0]!)} to ${name(g.at(-1)!)}`] : g.map((d) => `${name(d)}s`))), 'and')
-    // All seven days mean any of them, as hours with no days named are written. Several answers are
-    // joined in a list, so each reads whole: any day, and with clock times every day.
-    parts.push(days.length === 7 ? (v.start === undefined ? 'any day' : 'every day') : named)
-  } else parts.push(span(v.from, v.to))
-  if (v.start !== undefined) parts.push(v.end === undefined ? readTime(v.start) : `${readTime(v.start)} to ${readTime(v.end)}`)
-  if ('every' in v && (v.from !== undefined || v.to !== undefined)) parts.push(span(v.from, v.to))
-  if (v.spots !== undefined) parts.push(v.spots === '0' ? 'full' : `${figure(v.spots)} ${v.spots === '1' ? 'spot' : 'spots'}`)
-  return capital(parts.join(', '))
+  } else {
+    const [f, t] = [dayNumber(v.from), dayNumber(v.to)]
+    const [a, b] = [dateOf(f), dateOf(t)]
+    const withYear = far(f) || far(t)
+    if (withYear && a.year !== b.year) days = `${month(a.month)} ${a.day}, ${a.year} to ${month(b.month)} ${b.day}, ${b.year}`
+    else {
+      const end = f === t ? '' : a.month === b.month && a.year === b.year ? ` to ${b.day}` : ` to ${month(b.month)} ${b.day}`
+      days = `${month(a.month)} ${a.day}${end}${withYear ? `, ${b.year}` : ''}`
+    }
+  }
+  if (v.start === undefined) return `${days}${from}`
+  if (!full) return `${days} at ${readTime(v.start)}${from}`
+  return `${days} · ${readTime(v.start)}${v.end === undefined ? '' : ` to ${readTime(v.end)}`}${from}`
 }
 
 // Question 4: what does a market ask a role? Each piece's own start, where its input opens.
-const OWN_START: { [piece in Piece]?: Start } = { place: { radiusKm: 5 }, date: { way: 'day', hours: false }, number: { range: false } }
+// A price opens as a total, for the whole deal.
+const OWN_START: { [piece in Piece]?: Start } = { place: { radiusKm: 5 }, date: { way: 'day', hours: false }, number: { range: false }, price: {} }
 
 /** The markets in `files`. */
 export function fromFiles({ directory, lists, markets: given }: Files): Markets {
@@ -628,7 +655,7 @@ export function fromFiles({ directory, lists, markets: given }: Files): Markets 
     if (aboutRole !== undefined && !roles.includes(aboutRole)) return `${aboutRole} is not a role in ${name}: its roles are ${roles.join(', ')}`
     return null
   }
-  /** Whether a listing by `role` may hold spots, and so each of its date answers its own. */
+  /** Whether a listing by `role` may hold spots, and so its price is for one spot. */
   const holdsSpots = (market: Market, role: string): boolean => {
     const spots = Object.hasOwn(market.listing, SPOTS) ? market.listing[SPOTS] : undefined
     return spots !== undefined && (!spots.roles || spots.roles.includes(role))
@@ -646,13 +673,15 @@ export function fromFiles({ directory, lists, markets: given }: Files): Markets 
       if (!isObject(body)) return `a ${kind} is an object of its fields`
       if (kind !== 'listing' && !has(body, 'subject')) return `a ${kind} names its subject: the address of the profile it is about`
       const fields = fieldsOf(market, kind as Kind)
-      const spots = kind === 'listing' && holdsSpots(market, role)
+      const each = kind === 'listing' && holdsSpots(market, role)
       const files = Array.isArray(body.files) ? body.files.map((file: unknown) => (isObject(file) ? file.sha256 : undefined)) : []
       for (const [key, value] of Object.entries(body)) {
         if (key === 'files') continue
         if (!has(fields, key)) return `a ${kind} in ${name} has no field ${key}`
-        const field = fields[key]!
         const is = kind === 'listing' ? role : aboutRole
+        // With no role to go by, a field several only for some roles takes one answer or a list.
+        const own = fields[key]!
+        const field = is === undefined && Array.isArray(own.several) ? forRole(own, Array.isArray(value) ? own.several[0] : '') : forRole(own, is)
         if (field.roles && is !== undefined && !field.roles.includes(is)) {
           return `${key} is for ${kind === 'listing' ? 'listings by' : `${kind}s of`} ${field.roles.join(' or ')}`
         }
@@ -660,7 +689,7 @@ export function fromFiles({ directory, lists, markets: given }: Files): Markets 
         const when = Object.entries(field.when ?? {})
         const applies = when.every(([other, values]) => {
           const held = has(body, other) ? body[other] : undefined
-          return (fields[other]?.several && Array.isArray(held) ? held : [held]).some((v) => values.includes(v as string))
+          return listOf(held).some((v) => values.includes(v as string))
         })
         if (!applies) return `${key} is only for a ${kind} whose ${when.map(([other, values]) => `${other} is ${or(values)}`).join(', and whose ')}`
         // A name the format knows, such as score or spots, takes only what it says.
@@ -669,8 +698,8 @@ export function fromFiles({ directory, lists, markets: given }: Files): Markets 
           if (typeof value !== 'string' || !means.fits.test(value)) return `${key} takes ${means.takes}`
           continue
         }
-        const answers = isSeveral(field) ? value : [value]
-        if (!Array.isArray(answers) || answers.length === 0 || !distinct(answers) || !answers.every((v) => fitsOne(field, v, lists, spots))) return `${key} takes ${takes(field, spots)}`
+        const answers = field.several === true ? value : [value]
+        if (!Array.isArray(answers) || answers.length === 0 || !distinct(answers) || !answers.every((v) => fitsOne(field, v, lists))) return `${key} takes ${takes(field, each)}`
         if (field.piece === 'photo' && !answers.every((sha256) => files.includes(sha256))) return `${key} names a file the body's files do not list`
       }
       return null
@@ -696,7 +725,8 @@ export function fromFiles({ directory, lists, markets: given }: Files): Markets 
       }
       for (const key of [...first, ...names]) after(key)
       return ordered.map((key) => {
-        const field = fields[key]!
+        const field = forRole(fields[key]!, who)
+        const each = spots && field.piece === 'price'
         const words = who !== undefined && field.ask?.as && Object.hasOwn(field.ask.as, who) ? field.ask.as[who] : undefined
         const label = words?.label ?? field.ask?.label ?? nameWords(key)
         const hint = words?.hint ?? field.ask?.hint
@@ -710,7 +740,8 @@ export function fromFiles({ directory, lists, markets: given }: Files): Markets 
           // Each key merges: the role's over the field's, the field's over the piece's own.
           ...(own ? { start: { ...own, ...field.ask?.start, ...words?.start } } : {}),
           ...(field.piece === 'choice' ? { choices: valuesOf(field, lists).map((value) => ({ value, label: labelOf(field, value, lists) })) } : {}),
-          takes: takesOf(kind as Kind, key, field, spots),
+          ...(each ? { each: true as const } : {}),
+          takes: takesOf(kind as Kind, key, field, each),
         }
       })
     },
@@ -720,12 +751,13 @@ export function fromFiles({ directory, lists, markets: given }: Files): Markets 
       if (a === undefined || b === undefined) return true
       // Spots: the offer's are at least the request's.
       if (field.name === SPOTS) return Number(a) >= Number(b)
-      const [xs, ys] = isSeveral(field) ? [a as unknown[], b as unknown[]] : [[a], [b]]
       if (field.piece === 'price') {
-        // Prices in different currencies, or per different things, cannot be compared: they never block.
-        const pairs = (xs as PriceValue[]).flatMap((x) => (ys as PriceValue[]).filter((y) => x.currency === y.currency && x.per === y.per).map((y) => [x, y] as const))
-        return pairs.length === 0 || pairs.some(([offer, request]) => each(offer) <= each(request))
+        // Prices in different currencies, or one per hour and one not, cannot be compared: they never block.
+        const [offer, request] = [a as PriceValue, b as PriceValue]
+        return offer.currency !== request.currency || offer.per !== request.per || Number(offer.amount) <= Number(request.amount)
       }
+      // A field several for some roles only holds one answer from the others: each side is a list either way.
+      const [xs, ys] = [listOf(a), listOf(b)]
       const today = field.piece === 'date' ? todayOf(options) : 0
       const meet = (x: unknown, y: unknown): boolean => {
         switch (field.piece) {
@@ -746,9 +778,10 @@ export function fromFiles({ directory, lists, markets: given }: Files): Markets 
     },
 
     read(field, value, options) {
-      const answers = isSeveral(field) ? (value as unknown[]) : [value]
+      const answers = listOf(value)
       if (field.piece === 'photo') return answers.length === 1 ? '1 photo' : `${answers.length} photos`
       const today = field.piece === 'date' ? todayOf(options) : 0
+      const full = options?.full === true
       const parts = answers.map((v, i) => {
         switch (field.piece) {
           case 'choice':
@@ -756,11 +789,11 @@ export function fromFiles({ directory, lists, markets: given }: Files): Markets 
           case 'number':
             return readNumber(v as NumberValue, field.unit)
           case 'price':
-            return readPrice(v as PriceValue)
+            return readPrice(v as PriceValue, 'each' in field && field.each === true)
           case 'place':
             return readPlace(v as PlaceValue)
           case 'date':
-            return readDate(v as DateValue, today)
+            return readDate(v as DateValue, today, full)
           default:
             return v as string
         }

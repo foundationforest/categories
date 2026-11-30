@@ -33,14 +33,12 @@
       "several": true,
       "ask": { "label": "Languages", "question": "Which languages do you speak?", "hint": "Well enough to help someone practise; not the one you are learning." }
     },
-    "mode": { "piece": "choice", "values": ["in-person", "online"], "several": true, "ask": { "label": "Online or in person", "question": "Online or in person?" } },
+    "where": { "piece": "choice", "values": ["in-person", "online"], "several": true, "ask": { "label": "Where", "question": "Online or in person?" } },
     "area": {
       "piece": "place",
-      "several": true,
-      "when": { "mode": ["in-person"] },
+      "when": { "where": ["in-person"] },
       "ask": { "label": "Area", "question": "Where can you meet?", "hint": "Your neighbourhood and town, not your address.", "start": { "radiusKm": 5 } }
-    },
-    "days": { "piece": "date", "several": true, "ask": { "label": "Days and times", "question": "When are you free?", "start": { "way": "weekly", "hours": true } } }
+    }
   },
-  "preview": ["learns", "level", "languages", "mode", "area", "days"]
+  "preview": ["learns", "level", "languages", "where", "area"]
 }

@@ -38,16 +38,15 @@
         "as": { "organizer": { "question": "What help do you need?" }, "volunteer": { "question": "What help can you give?" } }
       }
     },
-    "mode": {
+    "where": {
       "piece": "choice",
       "values": ["in-person", "online"],
       "several": true,
-      "ask": { "label": "Online or in person", "as": { "organizer": { "question": "Is it online or in person?" }, "volunteer": { "question": "Online or in person?" } } }
+      "ask": { "label": "Where", "as": { "organizer": { "question": "Is it online or in person?" }, "volunteer": { "question": "Online or in person?" } } }
     },
     "area": {
       "piece": "place",
-      "several": true,
-      "when": { "mode": ["in-person"] },
+      "when": { "where": ["in-person"] },
       "ask": {
         "label": "Area",
         "as": {
@@ -59,10 +58,8 @@
     "days": {
       "piece": "date",
       "several": true,
-      "ask": {
-        "label": "Days and times",
-        "as": { "organizer": { "question": "When is it?", "start": { "way": "day", "hours": true } }, "volunteer": { "question": "When are you free?", "start": { "way": "weekly", "hours": true } } }
-      }
+      "roles": ["organizer"],
+      "ask": { "label": "When", "question": "When is it?", "start": { "way": "day", "hours": true } }
     },
     "spots": {
       "piece": "number",
@@ -80,5 +77,5 @@
     },
     "photos": { "piece": "photo", "several": true, "roles": ["organizer"], "ask": { "label": "Photos", "question": "Any photos of the place or past help?" } }
   },
-  "preview": ["help", "mode", "area", "days", "photos"]
+  "preview": ["help", "where", "area", "days", "photos"]
 }

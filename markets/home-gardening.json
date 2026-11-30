@@ -33,7 +33,6 @@
     },
     "area": {
       "piece": "place",
-      "several": true,
       "ask": {
         "label": "Area",
         "as": {
@@ -45,20 +44,17 @@
     "days": {
       "piece": "date",
       "several": true,
-      "ask": {
-        "label": "Days and times",
-        "start": { "way": "weekly", "hours": true },
-        "as": { "gardener": { "question": "When do you work?" }, "client": { "question": "When should they come?", "start": { "way": "day", "hours": true } } }
-      }
+      "roles": ["client"],
+      "ask": { "label": "When", "question": "When should they come?", "start": { "way": "day", "hours": true } }
     },
     "price": {
       "piece": "price",
-      "per": ["hour", "day"],
+      "hourly": true,
       "ask": {
         "label": "Price",
         "as": {
-          "gardener": { "question": "What do you charge?", "hint": "Such as 20 an hour. A minimum, such as at least 2 hours, goes in its note." },
-          "client": { "label": "Budget", "question": "What would you pay at most?", "hint": "Such as 60 for 3 hours, which also says how long the job is." }
+          "gardener": { "question": "What do you charge?", "hint": "Such as 20 an hour. A minimum, such as 2 hours, goes in the description.", "start": { "per": "hour" } },
+          "client": { "label": "Budget", "question": "What would you pay at most?", "hint": "For the whole job, or per hour." }
         }
       }
     },
@@ -67,8 +63,17 @@
       "several": true,
       "ask": { "label": "Photos", "as": { "gardener": { "question": "Any photos of your work?" }, "client": { "question": "Any photos of the garden?" } } }
     },
-    "bringsTools": { "piece": "choice", "values": ["yes", "no"], "roles": ["gardener"], "ask": { "label": "Brings tools", "question": "Do you bring your own tools?", "hint": "Such as a mower." } },
-    "needsTools": { "piece": "choice", "values": ["yes", "no"], "roles": ["client"], "ask": { "label": "Bring tools", "question": "Should the gardener bring tools?", "hint": "Such as a mower." } }
+    "tools": {
+      "piece": "choice",
+      "values": ["yes", "no"],
+      "ask": {
+        "hint": "Such as a mower.",
+        "as": {
+          "gardener": { "label": "Brings tools", "question": "Do you bring your own tools?" },
+          "client": { "label": "Bring tools", "question": "Should the gardener bring tools?", "hint": "Such as a mower. Leave it out if either is fine." }
+        }
+      }
+    }
   },
   "preview": ["jobs", "area", "days", "price", "photos"]
 }

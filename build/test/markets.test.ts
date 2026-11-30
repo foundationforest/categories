@@ -140,25 +140,20 @@ test('number: one number, or from one to another with either end open, whole or 
   assert.match(listing('knitter', { ...kids, age: { from: '2', to: '10' } })!, /^age takes a list of one or more, each different, each a number/)
 })
 
-test('price: always several, each with a per its field lists or none, and a count only with a per', () => {
-  const socks = [{ amount: '35', currency: 'EUR', per: 'item' }, { amount: '90', currency: 'EUR', per: 'item', count: '3' }, { amount: '300', currency: 'EUR' }]
-  assert.equal(listing('knitter', { price: socks }), null)
-  assert.equal(listing('client', { price: [{ amount: '100', currency: 'EUR', per: 'item', count: '3' }] }), null)
-  const each = "price takes a list of one or more, each different, each { amount, currency, per, count, note }: amount as decimal text, currency a code such as USD, per one of item, hour if wanted, count, only with a per, how many of it the amount buys, as decimal text, a whole number such as \"3\", or per hour any length in hours, such as \"0.75\" for 45 minutes, and note if wanted, any few of the person's words to read with that price, one line of at most 80 characters"
-  // A note: any few of the person's words to read with one price, one line of at most 80 characters, counted as characters.
-  const noted = [{ ...price, note: 'Mending, not new work' }, { amount: '120', currency: 'EUR', note: 'from, for a simple jumper' }]
-  assert.equal(listing('knitter', { price: noted }), null)
-  assert.equal(listing('knitter', { price: [{ ...price, note: 'é'.repeat(80) }] }), null)
-  const item = { amount: '35', currency: 'EUR', per: 'item' }
-  for (const wrong of [price, [], [price, { ...price }], [{ ...price, per: 'night' }], [{ amount: '90', currency: 'EUR', count: '3' }], [{ ...item, count: 3 }], [{ ...item, count: '0' }], [{ ...item, count: '1.5' }], [{ ...item, count: '03' }], [{ ...price, count: 0.75 }], [{ ...price, count: '0' }], [{ ...price, count: '0.0' }], [{ ...price, count: '-1' }], [{ ...price, count: '.75' }], [{ ...price, amount: '-1' }], [{ ...price, currency: 'eur' }], [{ ...price, amount: 30 }], [{ ...price, note: '' }], [{ ...price, note: ' ' }], [{ ...price, note: 'two\nlines' }], [{ ...price, note: 'x'.repeat(81) }], [{ ...price, note: 3 }]]) {
-    assert.equal(listing('knitter', { price: wrong }), each)
-  }
-  // A price for time is an amount for a length in hours: an hour, 45 minutes, 90 minutes, 3 hours.
-  for (const count of ['1', '0.75', '1.5', '3', '0.33']) assert.equal(listing('knitter', { price: [{ ...price, count }] }), null, count)
-  // A price field with no per list: the whole deal, always.
-  assert.equal(listing('knitter', { deposit: [{ amount: '40', currency: 'EUR' }] }), null)
-  const noPer = "deposit takes a list of one or more, each different, each { amount, currency, note }: amount as decimal text, currency a code such as USD, no per or count, and note if wanted, any few of the person's words to read with that price, one line of at most 80 characters"
-  for (const wrong of [{ amount: '40', currency: 'EUR' }, [{ amount: '40', currency: 'EUR', per: 'item' }]]) assert.equal(listing('knitter', { deposit: wrong }), noPer)
+test('price: one answer, an amount and a currency, and per hour only where its field is hourly', () => {
+  for (const value of [price, { amount: '35', currency: 'EUR' }, { amount: '0', currency: 'USD' }, { amount: '12.50', currency: 'GBP' }]) assert.equal(listing('knitter', { price: value }), null, JSON.stringify(value))
+  // The knitter's listing may hold spots, so its price is for one spot.
+  const each = 'price takes { amount, currency, per }: amount as decimal text, currency a code such as USD, and per "hour" for a price per hour, or left out for the whole deal; the amount is for one spot'
+  const wrong = [[price], [], { ...price, per: 'day' }, { ...price, per: 'item' }, { ...price, count: '3' }, { ...price, note: 'at least 2 hours' }, { ...price, amount: '-1' }, { ...price, amount: 30 }, { ...price, currency: 'eur' }, { amount: '30' }, { currency: 'EUR' }, '30 EUR']
+  for (const value of wrong) assert.equal(listing('knitter', { price: value }), each, JSON.stringify(value))
+  assert.equal(`price takes ${ask(K, 'knitter').find((f) => f.name === 'price')!.takes}`, each)
+  // The client's listing holds no spots.
+  assert.equal(listing('client', { price: { amount: '100', currency: 'EUR' } }), null)
+  assert.equal(listing('client', { price: [price] }), 'price takes { amount, currency, per }: amount as decimal text, currency a code such as USD, and per "hour" for a price per hour, or left out for the whole deal')
+  // A price field that is not hourly: the whole deal, always.
+  assert.equal(listing('knitter', { deposit: { amount: '40', currency: 'EUR' } }), null)
+  const total = 'deposit takes { amount, currency }: amount as decimal text and currency a code such as USD, for the whole deal; the amount is for one spot'
+  for (const value of [[{ amount: '40', currency: 'EUR' }], { amount: '40', currency: 'EUR', per: 'hour' }]) assert.equal(listing('knitter', { deposit: value }), total)
 })
 
 test('place: a circle, its centre and its radius, and nothing else', () => {
@@ -173,14 +168,17 @@ test('place: a circle, its centre and its radius, and nothing else', () => {
 test('date: days, and hours with their zone if wanted', () => {
   const due = (value: unknown) => listing('client', { due: value })
   const fine = [
-    { on: '2026-11-24' }, { from: '2027-06-01', to: '2027-08-31' }, { from: '2027-06-01' }, { to: '2027-01-15' }, { on: '2028-02-29' },
-    { every: ['saturday'] }, { every: ['saturday'], from: '2027-05-01', to: '2027-09-30', start: '10:00', zone: 'Europe/Lisbon' },
+    { on: '2026-11-24' }, { from: '2027-06-01', to: '2027-08-31' }, { from: '2027-06-01', to: '2027-06-01' }, { on: '2028-02-29' },
+    { every: ['saturday'] }, { every: ['saturday'], from: '2027-05-01' }, { every: ['saturday'], to: '2027-09-30' },
+    { every: ['saturday'], from: '2027-05-01', to: '2027-09-30', start: '10:00', zone: 'Europe/Lisbon' },
     { on: '2026-12-06', start: '15:00', end: '18:00', zone: 'Europe/Madrid' }, { every: ['friday'], start: '22:00', end: '02:00', zone: 'Europe/Madrid' },
     { on: '2026-11-24', start: '09:00', zone: 'America/Argentina/Buenos_Aires' }, { on: '2026-11-24', start: '09:00', zone: 'UTC' },
   ]
   for (const value of fine) assert.equal(due(value), null, JSON.stringify(value))
-  const takes = 'due takes { on }, { from, to } with either left out, or { every, from, to } with from and to if wanted: days as YYYY-MM-DD, from no later than to, every a list of weekdays, monday to sunday, all seven for hours on any day; and, if wanted, start, and end if wanted, as HH:MM, end not the same as start, with zone, a time zone by name such as Europe/Madrid'
+  const takes = 'due takes { on }, { every, from, to } with from and to if wanted, or { from, to }: days as YYYY-MM-DD, from no later than to, every a list of weekdays, monday to sunday, all seven for hours on any day; and, if wanted, start, and end if wanted, as HH:MM, end not the same as start, with zone, a time zone by name such as Europe/Madrid'
   const wrong = [
+    // A span holds both its ends.
+    { from: '2027-06-01' }, { to: '2027-01-15' }, { every: ['saturday'], from: '2027-05-01', to: '2027-04-30' },
     {}, { on: '2026-02-29' }, { on: '2026-11-31' }, { on: '2026-11-24T10:00:00Z' }, { on: '24/11/2026' }, { on: '2026-11-24', to: '2026-11-25' },
     { from: '2026-12-02', to: '2026-12-01' }, { every: [] }, { every: ['Saturday'] }, { every: ['saturday', 'saturday'] }, { every: 'saturday' },
     { on: '2026-11-24', start: '10:00' }, { on: '2026-11-24', zone: 'Europe/Madrid' }, { on: '2026-11-24', start: '10:00', end: '10:00', zone: 'Europe/Madrid' },
@@ -191,6 +189,8 @@ test('date: days, and hours with their zone if wanted', () => {
     // Hours are clock times: a part of the day is no time.
     { every: ['thursday'], part: 'morning', zone: 'Europe/London' }, { on: '2026-11-28', part: 'evening', zone: 'Europe/Madrid' },
     { from: '2026-12-05', to: '2026-12-07', part: 'afternoon', zone: 'Europe/Madrid' },
+    // A date holds no spots of its own: spots is the listing's.
+    { on: '2026-11-28', start: '10:00', zone: 'Europe/Lisbon', spots: '3' },
   ]
   for (const value of wrong) assert.equal(due(value), takes, JSON.stringify(value))
   // Weekly hours are several date answers.
@@ -199,25 +199,39 @@ test('date: days, and hours with their zone if wanted', () => {
   assert.match(listing('knitter', { ...inPerson, meet: week[0] })!, /^meet takes a list of one or more, each different/)
 })
 
-test("spots: one whole number from 0, a listing's or a date's own, only in a listing that may hold spots", () => {
+test('spots: one whole number from 0, only in a listing by a role it is for', () => {
   for (const spots of ['0', '4', '12']) assert.equal(listing('knitter', { spots }), null)
   const takes = 'spots takes one whole number from 0 as decimal text, such as "4", where "0" is full'
   for (const spots of ['1.5', '-1', '01', '', 4, { from: '1', to: '4' }, ['4']]) assert.equal(listing('knitter', { spots }), takes)
   assert.equal(`spots takes ${ask(K, 'knitter').find((f) => f.name === 'spots')!.takes}`, takes)
   assert.equal(listing('client', { spots: '2' }), 'spots is for listings by knitter')
-  // A date answer may hold its own spots, "0" when that time is full.
-  const saturday = { on: '2026-11-28', start: '10:00', zone: 'Europe/Lisbon' }
-  for (const spots of ['0', '3']) assert.equal(listing('knitter', { ...inPerson, meet: [{ ...saturday, spots }] }), null)
-  const meet = ask(K, 'knitter').find((f) => f.name === 'meet')!.takes
-  assert.match(meet, /; and, if wanted, its own spots for that time, one whole number from 0 /)
-  for (const spots of ['-1', '2.5', 3]) assert.equal(listing('knitter', { ...inPerson, meet: [{ ...saturday, spots }] }), `meet takes ${meet}`)
-  // Only in a listing that may hold spots: never by a role spots is not for, nor in a market without spots.
-  const client = ask(K, 'client').find((f) => f.name === 'meet')!.takes
-  assert.doesNotMatch(client, /spots/)
-  assert.equal(listing('client', { ...inPerson, meet: [{ ...saturday, spots: '3' }] }), `meet takes ${client}`)
-  const { spots: _spots, ...noSpots } = knitting.listing
-  const without = loadGiven({ ...files, markets: [{ ...knitting, listing: noSpots }] })
-  assert.equal(without.checkEntry(K, 'knitter', 'listing', { ...inPerson, meet: [{ ...saturday, spots: '3' }] }), `meet takes ${client}`)
+})
+
+test('several may name roles: a list of answers from those, one answer from the rest', () => {
+  const jumper = { kind: ['jumper'], wearer: ['women'] }
+  assert.equal(listing('knitter', { ...jumper, size: ['s', 'm'] }), null)
+  assert.equal(listing('client', { ...jumper, size: 'm' }), null)
+  assert.equal(listing('knitter', { ...jumper, size: 'm' }), 'size takes a list of one or more, each different, each one of xs, s, m, l, xl')
+  assert.equal(listing('client', { ...jumper, size: ['m'] }), 'size takes one of xs, s, m, l, xl')
+  // ask gives each role its own: several for the knitter, one answer for the client.
+  const size = (role: string) => ask(K, role).find((f) => f.name === 'size')!
+  assert.equal(size('knitter').several, true)
+  assert.equal(size('client').several, undefined)
+  assert.equal(size('client').takes, 'one of xs, s, m, l, xl')
+  // In a review, the role is the one reviewed; with none given, the field takes one answer or a list.
+  const again = { piece: 'choice' as const, values: ['yes', 'no'], several: ['knitter'] }
+  const reviewed = loadGiven({ ...files, markets: [{ ...knitting, review: { ...knitting.review, again } }] })
+  assert.equal(reviewed.checkEntry(K, 'client', 'review', { subject, again: ['yes'] }, 'knitter'), null)
+  assert.equal(reviewed.checkEntry(K, 'client', 'review', { subject, again: 'yes' }, 'knitter'), 'again takes a list of one or more, each different, each one of yes, no')
+  assert.equal(reviewed.checkEntry(K, 'knitter', 'review', { subject, again: 'yes' }, 'client'), null)
+  for (const value of ['yes', ['yes']]) assert.equal(reviewed.checkEntry(K, 'knitter', 'review', { subject, again: value }), null)
+  assert.equal(reviewed.ask(K, 'knitter', 'review').find((f) => f.name === 'again')!.takes, 'from knitter, a list of one or more, each different, each one of yes, no; from any other role, one of yes, no')
+  // match and read take one answer or a list alike.
+  const field: Named = { name: 'size', ...knitting.listing.size! }
+  assert.equal(match(field, ['s', 'm'], 'm'), true)
+  assert.equal(match(field, ['s', 'l'], 'm'), false)
+  assert.equal(read(field, 'm'), 'M')
+  assert.equal(read(field, ['s', 'm']), 'S and M')
 })
 
 test("photo: one of the entry's files, by its SHA-256; link: a web address", () => {
@@ -291,11 +305,11 @@ test('a tutor in Madrid and a student in Monterrey meet where their real hours o
   assert.equal(match(date, { every: ['monday'], start: '09:00', end: '12:00', zone: Z }, student), false)
 })
 
-test('spans of days overlap, an end left out limiting nothing', () => {
+test('spans of days overlap, and a repeat with no end runs on', () => {
   const host = { from: '2027-06-01', to: '2027-08-31' }
   assert.equal(match(date, host, { from: '2027-08-20', to: '2027-09-10' }), true)
   assert.equal(match(date, host, { from: '2027-10-01', to: '2027-10-31' }), false)
-  assert.equal(match(date, { from: '2027-06-01' }, { from: '2027-10-01', to: '2027-10-31' }), true)
+  assert.equal(match(date, { every: ['saturday'], from: '2027-06-01' }, { from: '2027-10-01', to: '2027-10-31' }), true)
 })
 
 test('a weekly tour meets the days a guest is there', () => {
@@ -318,13 +332,6 @@ test("hours apply to each day of a span, and an end before the start runs past m
   assert.equal(match(date, friday, { on: '2026-11-21', start: '01:00', zone: Z }), true)
   assert.equal(match(date, friday, { every: ['saturday'], start: '01:00', zone: Z }), true)
   assert.equal(match(date, friday, { on: '2026-11-21', start: '03:00', zone: Z }), false)
-})
-
-test('a deadline is from-to with the start open', () => {
-  const by = { to: '2027-01-15' }
-  assert.equal(match(date, by, { from: '2026-12-01' }), true)
-  assert.equal(match(date, by, { from: '2026-12-01', to: '2026-12-20' }), true)
-  assert.equal(match(date, by, { from: '2027-02-01' }), false)
 })
 
 test('days with no hours are whole days, read in the zone of the answer they meet', () => {
@@ -393,33 +400,20 @@ test('numbers match when they overlap, choices when the same, and an answer left
   assert.equal(match({ name: 'area', piece: 'place', several: true }, [{ lat: '40.4168', lon: '-3.7038', radiusKm: 5 }], undefined), true)
 })
 
-test("prices: the offer's costs no more than the request's, per the same thing in the same currency", () => {
-  const field: Named = { name: 'price', piece: 'price', per: ['item'] }
-  const offer = [{ amount: '35', currency: 'EUR', per: 'item' }, { amount: '90', currency: 'EUR', per: 'item', count: '3' }]
-  assert.equal(match(field, offer, [{ amount: '30', currency: 'EUR', per: 'item' }]), true)
-  assert.equal(match(field, offer, [{ amount: '29', currency: 'EUR', per: 'item' }]), false)
-  // Prices that cannot be compared never block.
-  assert.equal(match(field, offer, [{ amount: '10', currency: 'USD', per: 'item' }]), true)
-  assert.equal(match(field, offer, [{ amount: '10', currency: 'EUR' }]), true)
-  // A note is read, never matched.
-  assert.equal(match(field, [{ ...offer[0]!, note: 'Mending only' }], [{ amount: '30', currency: 'EUR', per: 'item', note: 'A new jumper' }]), false)
-  assert.equal(match(field, [{ ...offer[0]!, note: 'Mending only' }], [{ amount: '40', currency: 'EUR', per: 'item' }]), true)
+test("prices: the offer's costs no more than the request's, in the same currency and the same per", () => {
+  const field: Named = { name: 'price', piece: 'price', hourly: true }
+  const offer = { amount: '35', currency: 'EUR' }
+  assert.equal(match(field, offer, { amount: '35', currency: 'EUR' }), true)
+  assert.equal(match(field, offer, { amount: '34.99', currency: 'EUR' }), false)
+  const hour = { amount: '20', currency: 'EUR', per: 'hour' }
+  assert.equal(match(field, hour, { amount: '25', currency: 'EUR', per: 'hour' }), true)
+  assert.equal(match(field, hour, { amount: '15', currency: 'EUR', per: 'hour' }), false)
+  // Prices that cannot be compared never block: another currency, or one per hour and one for the whole deal.
+  assert.equal(match(field, offer, { amount: '10', currency: 'USD' }), true)
+  assert.equal(match(field, hour, { amount: '10', currency: 'EUR' }), true)
 })
 
-test('prices for time compare by the hour, at any length', () => {
-  const field: Named = { name: 'price', piece: 'price', per: ['hour'] }
-  // 25 for 45 minutes is 33.33 an hour.
-  const lesson = [{ amount: '25', currency: 'EUR', per: 'hour', count: '0.75' }]
-  assert.equal(match(field, lesson, [{ amount: '35', currency: 'EUR', per: 'hour' }]), true)
-  assert.equal(match(field, lesson, [{ amount: '30', currency: 'EUR', per: 'hour' }]), false)
-  // At most 60 for 3 hours is 20 an hour, and says the job takes 3 hours.
-  const job = [{ amount: '60', currency: 'EUR', per: 'hour', count: '3' }]
-  assert.equal(match(field, [{ amount: '15', currency: 'EUR', per: 'hour', note: 'at least 2 hours' }], job), true)
-  assert.equal(match(field, [{ amount: '22', currency: 'EUR', per: 'hour' }], job), false)
-  assert.equal(match(field, lesson, [{ amount: '50', currency: 'EUR', per: 'hour', count: '1.5' }]), true)
-})
-
-test("spots: the offer's are at least the request's, and a time with its own spots 0 is full", () => {
+test("spots: the offer's are at least the request's", () => {
   const spots: Named = { name: 'spots', piece: 'number' }
   assert.equal(match(spots, '12', '3'), true)
   assert.equal(match(spots, '3', '3'), true)
@@ -429,15 +423,6 @@ test("spots: the offer's are at least the request's, and a time with its own spo
   assert.equal(match(spots, '0', undefined), true)
   // The same answers in a number by another name overlap, or not.
   assert.equal(match({ ...spots, name: 'rooms' }, '12', '3'), false)
-  // A date's own spots: "0" is full, and where both answers hold their own, the offer's are at least the request's.
-  const saturday = { on: '2026-11-28', start: '10:00', zone: 'Europe/Lisbon' }
-  assert.equal(match(date, { ...saturday, spots: '0' }, saturday), false)
-  assert.equal(match(date, { ...saturday, spots: '3' }, saturday), true)
-  assert.equal(match(date, { ...saturday, spots: '3' }, { ...saturday, spots: '4' }), false)
-  assert.equal(match(date, { ...saturday, spots: '4' }, { ...saturday, spots: '4' }), true)
-  // Several answers match when any pair does: a full Saturday does not stop a weekly answer meeting that
-  // day. Weighing a time's own spots over the other answers, and over the listings' spots, is the index's.
-  assert.equal(match(dates, [{ every: ['saturday'], start: '10:00', zone: 'Europe/Lisbon' }, { ...saturday, spots: '0' }], [{ on: '2026-11-28' }]), true)
   // A field with no name could be spots, so match throws rather than guess.
   assert.throws(() => markets.match({ piece: 'number' } as Named, '12', '3'), { message: 'match takes a field with its name, as ask gives it' })
 })
@@ -448,33 +433,80 @@ test('text, a photo and a link are read, not matched', () => {
 
 // Question 3: how does this answer read, in plain English?
 
-test('a date reads as people say it, the year left out when it is this one', () => {
-  assert.equal(read(date, { every: weekdays, start: '09:00', end: '17:00', zone: Z }), 'Monday to Friday, 9:00 to 17:00')
-  assert.equal(read(date, { every: ['saturday'], start: '10:00', from: '2026-11-21', zone: Z }), 'Saturdays, 10:00, from 21 November')
-  assert.equal(read(date, { from: '2027-06-01', to: '2027-08-31' }), '1 June to 31 August 2027')
-  assert.equal(read(date, { on: '2026-11-24' }), 'Tuesday 24 November')
-  assert.equal(read(date, { on: '2027-01-04', start: '16:00', zone: Z }), 'Monday 4 January 2027, 16:00')
-  assert.equal(read(date, { to: '2027-01-15' }), 'Until 15 January 2027')
-  assert.equal(read(date, { from: '2026-12-01' }), 'From 1 December')
-  assert.equal(read(date, { from: '2026-12-05', to: '2026-12-07', start: '09:00', end: '14:00', zone: Z }), '5 to 7 December, 9:00 to 14:00')
-  assert.equal(read(date, { from: '2026-12-20', to: '2027-01-10' }), '20 December 2026 to 10 January 2027')
-  assert.equal(read(date, { every: ['saturday', 'sunday', 'wednesday'] }), 'Wednesdays, Saturdays and Sundays')
-  assert.equal(read(date, { every: ['friday', 'monday', 'tuesday', 'wednesday', 'thursday', 'sunday'] }), 'Monday to Friday and Sundays')
-  // All seven days mean any of them, as hours with no days named are written, and each answer reads whole.
-  assert.equal(read(date, { every: [...weekdays, 'saturday', 'sunday'] }), 'Any day')
-  assert.equal(read(date, { every: [...weekdays, 'saturday', 'sunday'], start: '18:00', end: '22:00', zone: Z }), 'Every day, 18:00 to 22:00')
-  assert.equal(read(date, { every: [...weekdays, 'saturday', 'sunday'], start: '07:00', from: '2026-12-01', zone: Z }), 'Every day, 7:00, from 1 December')
-  assert.equal(read(date, { every: [...weekdays, 'saturday', 'sunday'], to: '2027-01-15' }), 'Any day, until 15 January 2027')
-  assert.equal(read(date, { every: ['friday'], start: '22:00', end: '02:00', to: '2027-05-01', zone: Z }), 'Fridays, 22:00 to 2:00, until 1 May 2027')
-  // A date's own spots read last, and "0" as full.
-  assert.equal(read(date, { on: '2026-11-28', start: '10:00', zone: Z, spots: '3' }), 'Saturday 28 November, 10:00, 3 spots')
-  assert.equal(read(date, { every: ['saturday'], start: '10:00', from: '2026-12-05', zone: Z, spots: '1' }), 'Saturdays, 10:00, from 5 December, 1 spot')
-  assert.equal(read(date, { on: '2026-11-28', spots: '0' }), 'Saturday 28 November, full')
-  assert.equal(read(dates, [{ every: weekdays, start: '09:00', end: '17:00', zone: Z }, { every: ['saturday'], start: '10:00', end: '14:00', zone: Z }]), 'Monday to Friday, 9:00 to 17:00; Saturdays, 10:00 to 14:00')
-  // Several answers are joined in a list, so each reads whole: the 10:00 is not a weekend hour.
-  const tours = [{ every: ['saturday', 'sunday'], start: '09:00', zone: Z }, { every: [...weekdays, 'saturday', 'sunday'], start: '10:00', zone: Z }]
-  assert.equal(read(dates, tours), 'Saturdays and Sundays, 9:00; Every day, 10:00')
-  assert.equal(read(dates, [{ every: ['monday'], start: '09:00', zone: Z }, { every: [...weekdays, 'saturday', 'sunday'], start: '18:00', end: '22:00', zone: Z }, { every: [...weekdays, 'saturday', 'sunday'] }]), 'Mondays, 9:00; Every day, 18:00 to 22:00; Any day')
+const full = (field: Field, value: unknown) => both('read', field, value, { ...today, full: true })
+
+test('one day reads as a line, or in full for the listing', () => {
+  const morning = { on: '2026-12-05', start: '10:00', end: '13:00', zone: Z }
+  assert.equal(read(date, morning), 'Sat, Dec 5 at 10:00')
+  assert.equal(read(date, { on: '2026-12-05' }), 'Sat, Dec 5')
+  assert.equal(full(date, morning), 'Saturday, December 5 · 10:00 to 13:00')
+  assert.equal(full(date, { on: '2026-12-05', start: '10:00', zone: Z }), 'Saturday, December 5 · 10:00')
+  assert.equal(full(date, { on: '2026-12-05' }), 'Saturday, December 5')
+  assert.equal(read(dates, [{ on: '2026-12-05', start: '10:00', zone: Z }, { on: '2026-12-12', start: '10:00', zone: Z }]), 'Sat, Dec 5 at 10:00; Sat, Dec 12 at 10:00')
+})
+
+test('a repeat names its days, never its end', () => {
+  assert.equal(read(date, { every: ['thursday', 'tuesday'], start: '10:00', zone: Z, to: '2027-03-31' }), 'Tuesdays and Thursdays at 10:00')
+  assert.equal(read(date, { every: ['saturday'] }), 'Saturdays')
+  assert.equal(read(date, { every: ['monday', 'wednesday', 'friday'], start: '18:00', zone: Z }), 'Mon, Wed and Fri at 18:00')
+  assert.equal(read(date, { every: ['monday', 'tuesday', 'wednesday', 'thursday'], start: '08:00', zone: Z }), 'Mon to Thu at 8:00')
+  assert.equal(read(date, { every: ['friday', 'monday', 'tuesday', 'wednesday', 'sunday'] }), 'Mon to Wed, Fri and Sun')
+  assert.equal(read(date, { every: weekdays, start: '07:00', zone: Z }), 'Weekdays at 7:00')
+  const weekends = { every: ['sunday', 'saturday'], start: '10:00', end: '13:00', zone: Z }
+  assert.equal(read(date, weekends), 'Weekends at 10:00')
+  assert.equal(full(date, weekends), 'Weekends · 10:00 to 13:00')
+  assert.equal(read(date, { every: [...weekdays, 'saturday', 'sunday'], start: '11:00', zone: Z, from: '2026-11-01' }), 'Every day at 11:00')
+  assert.equal(full(date, { every: ['friday'], start: '22:00', end: '02:00', zone: Z }), 'Fridays · 22:00 to 2:00')
+})
+
+test('a repeat whose first day is after today says when it starts', () => {
+  const may = { every: ['saturday'], from: '2027-05-01', start: '10:00', end: '13:00', zone: Z }
+  assert.equal(read(date, may), 'Saturdays at 10:00 from May 1')
+  assert.equal(full(date, may), 'Saturdays · 10:00 to 13:00 from May 1')
+  // Its first day is the first of its weekdays from its from: Wednesday 28 April starts on Saturday 1 May.
+  assert.equal(read(date, { ...may, from: '2027-04-28' }), 'Saturdays at 10:00 from May 1')
+  assert.equal(full(date, { every: ['saturday'], from: '2027-06-12' }), 'Saturdays from June 12')
+  assert.equal(read(date, { every: ['saturday'], from: '2027-11-20', to: '2028-03-25' }), 'Saturdays from Nov 20, 2027')
+  assert.equal(read(date, { every: [...weekdays, 'saturday', 'sunday'], start: '11:00', zone: Z, from: '2026-12-01' }), 'Every day at 11:00 from Dec 1')
+  // One that has started, or starts today, reads as it is.
+  assert.equal(read(date, { every: ['tuesday'], from: '2026-11-17' }), 'Tuesdays')
+  assert.equal(read(date, { every: ['saturday'], from: '2026-11-01', start: '10:00', zone: Z }), 'Saturdays at 10:00')
+})
+
+test('a span reads its first and last days', () => {
+  assert.equal(read(date, { from: '2027-06-12', to: '2027-06-18' }), 'Jun 12 to 18')
+  assert.equal(full(date, { from: '2027-06-12', to: '2027-06-18' }), 'June 12 to 18')
+  assert.equal(read(date, { from: '2027-06-28', to: '2027-07-03' }), 'Jun 28 to Jul 3')
+  assert.equal(read(date, { from: '2026-12-28', to: '2027-01-03' }), 'Dec 28 to Jan 3')
+  assert.equal(read(date, { from: '2027-06-12', to: '2027-06-12' }), 'Jun 12')
+  assert.equal(full(date, { from: '2026-12-05', to: '2026-12-07', start: '09:00', end: '14:00', zone: Z }), 'December 5 to 7 · 9:00 to 14:00')
+})
+
+test('a date shows its year only when it is a year or more from today', () => {
+  assert.equal(read(date, { on: '2027-11-16' }), 'Tue, Nov 16')
+  assert.equal(read(date, { on: '2027-11-17' }), 'Wed, Nov 17, 2027')
+  assert.equal(full(date, { on: '2028-01-04', start: '16:00', zone: Z }), 'Tuesday, January 4, 2028 · 16:00')
+  assert.equal(read(date, { from: '2027-11-10', to: '2027-11-20' }), 'Nov 10 to 20, 2027')
+  assert.equal(read(date, { from: '2027-12-28', to: '2028-01-03' }), 'Dec 28, 2027 to Jan 3, 2028')
+  assert.equal(read(date, { on: '2025-11-17' }), 'Mon, Nov 17, 2025')
+})
+
+test('a price reads in its currency, an hour where it is per hour, and each where it is for one spot', () => {
+  const field: Field = { piece: 'price', hourly: true }
+  assert.equal(read(field, { amount: '40', currency: 'USD' }), '$40')
+  assert.equal(read(field, { amount: '18', currency: 'EUR', per: 'hour' }), '€18 an hour')
+  assert.equal(read(field, { amount: '18.5', currency: 'EUR' }), '€18.50')
+  assert.equal(read(field, { amount: '12.345', currency: 'GBP' }), '£12.345')
+  assert.equal(read(field, { amount: '1300', currency: 'MXN' }), 'MX$1,300')
+  assert.equal(read(field, { amount: '1500', currency: 'JPY' }), '¥1,500')
+  // A field as ask gives it knows whether its price is for one spot: the knitter's listing may hold spots.
+  const knitter = ask(K, 'knitter').find((f) => f.name === 'price')!
+  assert.equal(knitter.each, true)
+  assert.equal(read(knitter, { amount: '25', currency: 'EUR' }), '€25 each')
+  assert.equal(read(knitter, { amount: '30', currency: 'EUR', per: 'hour' }), '€30 an hour each')
+  const client = ask(K, 'client').find((f) => f.name === 'price')!
+  assert.equal(client.each, undefined)
+  assert.equal(full(client, { amount: '25', currency: 'EUR' }), '€25')
 })
 
 test('the other pieces read in plain words', () => {
@@ -486,21 +518,9 @@ test('the other pieces read in plain words', () => {
   assert.equal(read({ piece: 'number', several: true }, [{ from: '3', to: '5' }, { from: '9', to: '11' }]), '3 to 5 and 9 to 11')
   assert.equal(read(knitting.listing.age!, [{ from: '2', to: '10' }, { to: '1' }]), '2 to 10 years and up to 1 year')
   assert.equal(read(knitting.listing.age!, [{ to: '1' }, { from: '1' }]), 'Up to 1 year and 1 year or more')
-  const prices = [{ amount: '35', currency: 'EUR', per: 'item' }, { amount: '1300', currency: 'MXN', per: 'month' }, { amount: '300', currency: 'EUR' }, { amount: '50', currency: 'EUR', per: 'person', count: '2' }, { amount: '2000', currency: 'EUR', per: 'item', count: '1000' }]
-  assert.equal(read({ piece: 'price', per: ['item', 'month', 'person'] }, prices), '35 EUR an item; 1,300 MXN a month; 300 EUR; 50 EUR for 2 people; 2,000 EUR for 1,000 items')
-  const noted = [{ amount: '45', currency: 'EUR', per: 'hour' }, { amount: '30', currency: 'EUR', note: 'call-out, on top' }, { amount: '80', currency: 'EUR', per: 'day', count: '1', note: 'tools included' }]
-  assert.equal(read({ piece: 'price', per: ['hour', 'day'] }, noted), '45 EUR an hour; 30 EUR (call-out, on top); 80 EUR a day (tools included)')
-  // A price for time reads as a length, as people say it.
-  const hours = (count: string) => read({ piece: 'price', per: ['hour'] }, [{ amount: '25', currency: 'EUR', per: 'hour', count }])
-  assert.equal(hours('0.75'), '25 EUR for 45 minutes')
-  assert.equal(hours('1.5'), '25 EUR for 90 minutes')
-  assert.equal(hours('0.33'), '25 EUR for 20 minutes')
-  assert.equal(hours('3'), '25 EUR for 3 hours')
-  assert.equal(hours('2.5'), '25 EUR for 2.5 hours')
-  assert.equal(hours('1.0'), '25 EUR an hour')
-  assert.equal(read({ piece: 'price', per: ['hour'] }, [{ amount: '15', currency: 'EUR', per: 'hour', note: 'at least 2 hours' }]), '15 EUR an hour (at least 2 hours)')
-  // A place reads as its numbers.
+  // A place reads as its numbers, in a line and in full.
   assert.equal(read({ piece: 'place', several: true }, [{ ...madrid, radiusKm: 1 }, { ...madrid, radiusKm: 0 }]), 'Around 40.4168, -3.7038, 1 km; 40.4168, -3.7038')
+  assert.equal(full({ piece: 'place' }, madrid), 'Around 40.4168, -3.7038, 5 km')
   assert.equal(read(knitting.listing.languages!, ['es', 'en', 'pt']), 'Spanish, English and Portuguese')
   assert.equal(read(knitting.listing.size!, ['xl']), 'XL')
   assert.equal(read(knitting.listing.handover!, ['in-person']), 'In person')
@@ -554,10 +574,14 @@ test("each field comes with its words: the role's, or else the field's, or else 
   assert.deepEqual(knitter.age!.start, { range: true })
   assert.deepEqual(client.age!.start, { range: false })
   assert.equal(client.chest!.hint, 'Round its widest part, in centimetres.')
-  assert.deepEqual(client.due!.start, { way: 'until', hours: false })
+  assert.deepEqual(client.due!.start, { way: 'day', hours: false })
   // A start merges, key by key: the role's over the field's, the field's over the piece's own.
-  assert.deepEqual(knitter.meet!.start, { way: 'weekly', hours: true })
+  assert.deepEqual(knitter.meet!.start, { way: 'from-to', hours: true })
   assert.deepEqual(client.meet!.start, { way: 'day', hours: true })
+  // A price opens per hour where the role's start says so, or else as a total.
+  assert.deepEqual(knitter.price!.start, { per: 'hour' })
+  assert.deepEqual(client.price!.start, {})
+  assert.deepEqual(knitter.deposit!.start, {})
   // A role may have its own label; the field's is the fallback.
   assert.equal(client.price!.label, 'Budget')
   assert.equal(knitter.price!.label, 'Price')

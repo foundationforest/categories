@@ -41,7 +41,7 @@
     "condition": {
       "piece": "choice",
       "values": ["new", "like-new", "good", "fair", "for-parts"],
-      "several": true,
+      "several": ["buyer"],
       "ask": {
         "label": "Condition",
         "hint": "Good shows light wear, fair shows clear wear, and for parts does not work.",
@@ -68,7 +68,7 @@
     "size": {
       "piece": "choice",
       "values": ["xxs", "xs", "s", "m", "l", "xl", "xxl", "3xl", "4xl", "one-size"],
-      "several": true,
+      "several": ["buyer"],
       "when": { "kind": ["clothes"] },
       "ask": {
         "label": "Size",
@@ -79,7 +79,7 @@
     "age": {
       "piece": "choice",
       "values": ["0-3m", "3-6m", "6-9m", "9-12m", "12-18m", "18-24m", "2-3y", "3-4y", "4-5y", "5-6y", "6-7y", "7-8y", "8-9y", "9-10y", "10-11y", "11-12y", "12-13y", "13-14y", "14-15y", "15-16y"],
-      "several": true,
+      "several": ["buyer"],
       "when": { "kind": ["clothes"], "wearer": ["children"] },
       "ask": {
         "label": "Child's age",
@@ -118,11 +118,10 @@
         "as": { "seller": { "question": "What foot length is it for?" }, "buyer": { "question": "Which foot lengths?", "start": { "range": true } } }
       }
     },
-    "handover": { "piece": "choice", "values": ["in-person", "shipped"], "several": true, "ask": { "label": "In person or shipped", "question": "In person or shipped?" } },
+    "delivery": { "piece": "choice", "values": ["in-person", "shipped"], "several": true, "ask": { "label": "Delivery", "question": "In person or shipped?" } },
     "area": {
       "piece": "place",
-      "several": true,
-      "when": { "handover": ["in-person"] },
+      "when": { "delivery": ["in-person"] },
       "ask": {
         "label": "Area",
         "hint": "Your neighbourhood and town, not your address.",
@@ -133,7 +132,7 @@
       "piece": "choice",
       "values": "countries",
       "several": true,
-      "when": { "handover": ["shipped"] },
+      "when": { "delivery": ["shipped"] },
       "ask": {
         "label": "Ships to",
         "as": { "seller": { "question": "Which countries do you ship to?", "hint": "Leave it empty to ship anywhere." }, "buyer": { "label": "Ship to", "question": "Where should it be shipped?" } }

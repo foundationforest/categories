@@ -44,28 +44,30 @@ sides of the deal:
 
 Both pass: one market, where a topic is a field that applies only `when` another answer calls for
 it. Each market needs its own crowd, which argues for few markets, never for merging two that fail a
-question. A summary, which is how people pick a market, is as broad as it and speaks to both sides;
-its description draws the line with its neighbours.
+question. A summary, how people pick a market, is as broad as it and speaks to both sides; its
+description draws the line with its neighbours.
 
 ## What earns a field
 
 Each question costs everyone who fills the form, so an answer lives in one of three places:
 
 - **Its own field**, when nearly everyone in the role has one and a mismatch ends the deal before it
-  starts: only then does a filter repay the question.
-- **A tick in a checklist**, a choice with `several`, for yes-or-no extras: one question, one tap
-  each, still matched.
+  starts: only then does a filter repay the question. A yes or no is one choice field both roles
+  share, worded for each: two fields never match.
+- **A tick in a checklist**, a choice with `several`, for extras: one question, one tap each, still
+  matched.
 - **The description**, for limits and preferences, which differ by person and get talked over; its
   hint may name them, such as "how long, who you host".
 
-Languages earn a field where the two sides usually come from different places and must talk: stays,
-tours, tutoring, language exchange, software development. A review is a score and words: a dishonest
-deal is a report, an honest one a review, so a market seldom adds to it.
+A date earns a field only where someone sets a time; anything agreed later goes in messages.
+Languages earn one where the deal is in them or about them: tours, language exchange, and
+volunteering's translation. A review is a score and words: a dishonest deal is a report, an honest
+one a review, so a market seldom adds to it.
 
 ## What this repo takes now
 
-Which markets this repo takes is the Forest Foundation's call, by this line, never whether a market
-is worth having. Until money can wait in escrow, with an arbiter for disputes, it takes only markets
+Which markets this repo takes is the Forest Foundation's call, by this line, never whether one is
+worth having. Until money can wait in escrow, with an arbiter for disputes, it takes only markets
 where a deal gone wrong costs little:
 
 - **Beta**: nobody risks more than they could lose to a stranger without real harm before they get
@@ -83,7 +85,7 @@ icon and fields are its proposer's to weigh.
 1. Write `markets/<name>.json` as [the pieces page](build/README.md) says, numbered the highest in
    `directory.json` plus one.
 2. Run [`build/check.sh`](build/check.sh) (Node 22.18 or later, npm and git) until it passes: it
-   rewrites a stale directory file, which nobody edits by hand, and fails once. Then run `npm test`
-   in `build/`.
+   rewrites a stale directory file, which nobody edits by hand, and fails once; then `npm test` in
+   `build/`.
 3. Commit the market file and both directory files, and open a pull request: the checks run again,
    and the Forest Foundation reviews it.

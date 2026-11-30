@@ -29,7 +29,6 @@
     },
     "area": {
       "piece": "place",
-      "several": true,
       "ask": {
         "label": "Area",
         "as": {
@@ -41,20 +40,17 @@
     "days": {
       "piece": "date",
       "several": true,
-      "ask": {
-        "label": "Days and times",
-        "start": { "way": "weekly", "hours": true },
-        "as": { "repairer": { "question": "When do you work?" }, "client": { "question": "When should they come?", "start": { "way": "day", "hours": true } } }
-      }
+      "roles": ["client"],
+      "ask": { "label": "When", "question": "When should they come?", "start": { "way": "day", "hours": true } }
     },
     "price": {
       "piece": "price",
-      "per": ["hour", "day"],
+      "hourly": true,
       "ask": {
         "label": "Price",
         "as": {
-          "repairer": { "question": "What do you charge?", "hint": "Such as 30 an hour, or a price for the whole job. A call-out fee is a price of its own, with a note." },
-          "client": { "label": "Budget", "question": "What would you pay at most?", "hint": "For the whole job, or such as 60 for 2 hours." }
+          "repairer": { "question": "What do you charge?", "hint": "Such as 30 an hour, or a price for the whole job. A call-out fee goes in the description.", "start": { "per": "hour" } },
+          "client": { "label": "Budget", "question": "What would you pay at most?", "hint": "For the whole job, or per hour." }
         }
       }
     },

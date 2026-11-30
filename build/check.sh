@@ -4,12 +4,13 @@
 #      two-letter code; the schema's pieces, units, ways and shared names the same as the package's
 #      (src/markets.ts);
 #   2. every markets/*.json against build/market.schema.json; each role's word once per market; each
-#      field's roles among the market's roles; each choice that names a shared list naming one in
-#      build/lists.json; each when naming choice fields of the same entry and values of them, never
-#      for a role the named field is not for, and never in a loop; each name in preview one of the
-#      market's listing fields; each icon one of the Phosphor icons in build/icons.json; and each
-#      suggestion under ask well formed: each key for the piece it opens, each role one of the
-#      market's, each label for one of its field's values;
+#      field's roles, and the roles its several names, among the market's roles, and several's among
+#      the field's; each choice that names a shared list naming one in build/lists.json; each when
+#      naming choice fields of the same entry and values of them, never for a role the named field is
+#      not for, and never in a loop; each name in preview one of the market's listing fields; each
+#      icon one of the Phosphor icons in build/icons.json; and each suggestion under ask well formed:
+#      each key for the piece it opens, a price opening per hour only where it may be, each role one
+#      of the market's, each label for one of its field's values;
 #   3. each market's name equal to its file's name, which also keeps every name unique, and no two
 #      markets with the same icon or the same number;
 #   4. against a commit, origin/main or the one the first argument names: each shared list only
