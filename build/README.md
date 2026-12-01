@@ -160,6 +160,12 @@ removes theirs at any time.
 Each must hold `subject`, the address of the profile it is about. `listing` is the deal's listing,
 `<profile address>/listing/<id>`. `score` is a number from `"1"` to `"10"`, at most one decimal.
 
+Every listing may hold `title` and `contact`, as text. A title says what the listing is in a few
+words: one line of at most 60 characters, so a card, a message or a search result shows it whole.
+Where a listing has none, a reader shows the start of its description instead. A contact is how to
+reach the writer outside Forest: it is public, and the same contact on two profiles links them. No
+market lists these.
+
 ## Handshakes
 
 A review or a report may carry `handshake`, so a reader can tell its subject took part in the deal:
