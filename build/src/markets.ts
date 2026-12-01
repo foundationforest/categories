@@ -68,15 +68,15 @@ export type Market = {
   review?: Fields
 }
 /**
- * The personal profile's label: one word, no role and no slash, so no market's label, `<market>/<role>`,
- * is ever it. Each person has one personal profile, in no market, since trust is about a person, not a
- * role: it holds vouches and reports, and nothing else.
+ * People's label: one word, no role and no slash, so no market's label, `<market>/<role>`, is ever it.
+ * People is each person's one profile in no market, where they connect with people they know: trust is
+ * about a person, not a role, so it lives here. It holds connections, vouches and reports, and nothing else.
  */
-export const PERSONAL = 'personal'
-/** The personal profile as the directory holds it: its name and its words. */
-export type Personal = { name: typeof PERSONAL; summary: string; description: string }
-/** directory.json: the personal profile, and every market, with what a list of markets shows. */
-export type Directory = { personal: Personal; markets: Array<Pick<Market, 'name' | 'summary' | 'description' | 'status' | 'icon' | 'number' | 'roles'>> }
+export const PEOPLE = 'people'
+/** People as the directory holds it: its name and its words. */
+export type People = { name: typeof PEOPLE; summary: string; description: string }
+/** directory.json: People, and every market, with what a list of markets shows. */
+export type Directory = { people: People; markets: Array<Pick<Market, 'name' | 'summary' | 'description' | 'status' | 'icon' | 'number' | 'roles'>> }
 /** build/lists.json: each shared list by name, each value with its English words. */
 export type Lists = { [list: string]: { [value: string]: string } }
 /**
@@ -85,7 +85,7 @@ export type Lists = { [list: string]: { [value: string]: string } }
  */
 export type Files = { directory: Directory; labels: string[]; lists: Lists; markets: Market[] }
 
-const KINDS = ['listing', 'review', 'vouch', 'report'] as const
+const KINDS = ['listing', 'review', 'vouch', 'report', 'connection'] as const
 /** The kinds of entry, each at `<kind>/<id>` in a profile's folder. */
 export type Kind = (typeof KINDS)[number]
 /** The kinds that fit only in a market profile, each with why. */
@@ -93,10 +93,24 @@ const MARKET_ONLY: { [kind in Kind]?: string } = {
   listing: 'a listing fits only in a market profile: it offers or requests as a role in a market',
   review: 'a review fits only in a market profile: ratings stay in a market, and are about skill',
 }
-/** The kinds that fit only in a personal profile, each with why. */
-const PERSONAL_ONLY: { [kind in Kind]?: string } = {
-  vouch: 'a vouch fits only in a personal profile: trust is about a person, not a role in a market',
+/** The kinds that fit only in People, each with why. */
+const PEOPLE_ONLY: { [kind in Kind]?: string } = {
+  vouch: 'a vouch fits only in People: trust is about a person, not a role in a market',
+  connection: 'a connection fits only in People: trust is about a person, not a role in a market',
 }
+
+/** The name a review or a report carries its handshake by: never a field, so no form asks it, and no market's review field takes it. */
+export const HANDSHAKE = 'handshake'
+const HANDSHAKEN: readonly Kind[] = ['review', 'report']
+/** A tap's body: the one spelling that says a message is a handshake, and nothing more. */
+export const TAP_BODY = { handshake: true } as const
+/**
+ * A tap: one message as the standard signs one (folders/README.md, The inbox), from one side of a deal to
+ * the other, signed by its sender's own main key, so it names no access key, and kept exactly as signed. Its
+ * time is its sender's own word.
+ */
+export type Tap = { from: string; to: string; host?: string; time: number; body: typeof TAP_BODY; sig: string }
+const TAP_KEYS = ['from', 'to', 'host', 'time', 'body', 'sig']
 
 // How each piece is written, for programs that type their answers.
 /** One number as decimal text, or from one to another, either end left out for no limit. */
@@ -117,8 +131,8 @@ const SPOTS = 'spots'
 
 /**
  * The fields each kind holds in every market, beyond its market's: a listing's title and contact, and
- * what every review, vouch and report holds. A market adds fields to its reviews only, and never lists
- * title or contact.
+ * what every review, vouch, report and connection holds. A market adds fields to its reviews only, and
+ * never lists title or contact.
  */
 export const SHARED: { [kind in Kind]: Fields } = {
   listing: {
@@ -144,6 +158,9 @@ export const SHARED: { [kind in Kind]: Fields } = {
   report: {
     subject: { piece: 'text', ask: { label: 'About', question: 'Which profile is it about?' } },
     text: { piece: 'text', ask: { label: 'Report', question: 'What is fake or a scam about it?', long: true } },
+  },
+  connection: {
+    subject: { piece: 'text', ask: { label: 'Person', question: 'Who do you know?' } },
   },
 }
 
@@ -207,7 +224,7 @@ export type Markets = {
   /** directory.json, as the checkout holds it. */
   directory: Directory
   /**
-   * labels.json, as the checkout holds it: every label there has ever been, personal first, then each
+   * labels.json, as the checkout holds it: every label there has ever been, people first, then each
    * `<market>/<role>` in the order added, those of markets renamed or gone included. It only grows.
    */
   labels: string[]
@@ -215,22 +232,22 @@ export type Markets = {
   lists: Lists
   /** A market's file, or undefined when the directory lists no such market. */
   market(name: string): Market | undefined
-  /** Why `body` does not fit as a `kind` entry in the personal profile, PERSONAL, or null when it fits. */
-  checkEntry(personal: typeof PERSONAL, kind: string, body: unknown): string | null
+  /** Why `body` does not fit as a `kind` entry in People, PEOPLE, or null when it fits. */
+  checkEntry(people: typeof PEOPLE, kind: string, body: unknown): string | null
   /**
    * Why `body` does not fit as a `kind` entry by a `role` profile in `market`: the first field that
    * does not, in plain words, or null when it fits. `aboutRole` is, for a review, the role of the
    * profile it is about: a review field kept for some roles is checked against it, and not checked
-   * when it is left out.
+   * when it is left out. A review or a report may carry a handshake, which is checked last.
    */
   checkEntry(market: string, role: string, kind: string, body: unknown, aboutRole?: string): string | null
-  /** The fields the personal profile, PERSONAL, asks in a `kind` entry, as for a market. Throws on a kind that does not fit there. */
-  ask(personal: typeof PERSONAL, kind: string): Asked[]
+  /** The fields People, PEOPLE, asks in a `kind` entry, as for a market. Throws on a kind that does not fit there. */
+  ask(people: typeof PEOPLE, kind: string): Asked[]
   /**
    * The fields `market` asks a `role` profile in a `kind` entry, in order, each with its piece, its
    * rules and its words, fallbacks applied. For a review, `aboutRole` is the role of the profile it is
-   * about, which picks its fields and words. Throws on a market, role or kind that is not one, or a
-   * kind that does not fit in a market profile.
+   * about, which picks its fields and words. Never a handshake, which the app attaches. Throws on a
+   * market, role or kind that is not one, or a kind that does not fit in a market profile.
    */
   ask(market: string, role: string, kind?: string, aboutRole?: string): Asked[]
   /**
@@ -477,6 +494,32 @@ const takes = (field: Field, each = false): string => {
   return field.several ? list : one
 }
 
+/**
+ * Why `value` is no handshake for an entry about `subject`, or null when it is one, as far as needs no
+ * signature: two taps, each the other's mirror, one of them to the subject, neither naming an access key,
+ * each body the tap's, dated within one day of each other. Whether each signature holds, and whether the
+ * writer is the other side, are each index's.
+ */
+const handshakeWrong = (value: unknown, subject: unknown): string | null => {
+  if (!Array.isArray(value) || value.length !== 2) return `${HANDSHAKE} takes two taps, one each way between the writer and the subject`
+  for (const tap of value) {
+    if (isObject(tap) && has(tap, 'key')) return `${HANDSHAKE}'s taps name no access key: each is signed by its sender's own main key`
+    const shaped =
+      isObject(tap) &&
+      only(tap, TAP_KEYS) &&
+      [tap.from, tap.to, tap.sig, ...(has(tap, 'host') ? [tap.host] : [])].every((text) => typeof text === 'string') &&
+      Number.isSafeInteger(tap.time) &&
+      (tap.time as number) >= 0
+    if (!shaped) return `${HANDSHAKE}'s taps are each a message as the standard signs one: { from, to, time, body, sig }, and host if wanted; from, to, sig and host as text, time whole milliseconds since 1970`
+    if (!equal(tap.body, TAP_BODY)) return `${HANDSHAKE}'s taps each hold the body { "handshake": true }, and nothing else`
+  }
+  const [a, b] = value as [Tap, Tap]
+  if (a.from === a.to || a.from !== b.to || a.to !== b.from) return `${HANDSHAKE}'s taps go one each way between two profiles: each one's from is the other's to`
+  if (a.to !== subject && b.to !== subject) return `${HANDSHAKE}'s taps are one to the subject and one from it`
+  if (Math.abs(a.time - b.time) > DAY_MS) return `${HANDSHAKE}'s taps are dated within one day of each other`
+  return null
+}
+
 // Question 2: do two answers match?
 
 const EARTH_KM = 6371.0088
@@ -672,23 +715,23 @@ export function fromFiles({ directory, labels, lists, markets: given }: Files): 
       return [name, market]
     }),
   )
-  /** A kind's fields in a market, its own and the shared ones, in the order a form asks them; in the personal profile, the shared ones. */
+  /** A kind's fields in a market, its own and the shared ones, in the order a form asks them; in People, the shared ones. */
   const fieldsOf = (market: Market | undefined, kind: Kind): Fields =>
     market === undefined ? SHARED[kind] : kind === 'listing' ? { ...market.listing, ...SHARED.listing } : kind === 'review' ? { ...SHARED.review, ...market.review } : SHARED[kind]
   /**
    * Why the market, the role, the kind and the role reviewed are not ones, or the kind does not fit in
-   * that profile, or null when each is and it does. The personal profile, PERSONAL, has no role.
+   * that profile, or null when each is and it does. People, PEOPLE, has no role.
    */
   const named = (name: string, role: string, kind: string, aboutRole?: string): string | null => {
     const isKind = (KINDS as readonly string[]).includes(kind)
-    const notKind = `${kind} is not a kind of entry: the kinds are listing, review, vouch and report`
-    if (name === PERSONAL) return !isKind ? notKind : (MARKET_ONLY[kind as Kind] ?? null)
+    const notKind = `${kind} is not a kind of entry: the kinds are ${or([...KINDS], 'and')}`
+    if (name === PEOPLE) return !isKind ? notKind : (MARKET_ONLY[kind as Kind] ?? null)
     const market = markets.get(name)
     if (!market) return `${name} is not a market in the directory`
     const roles = market.roles.map((r) => r.role)
     if (!roles.includes(role)) return `${role} is not a role in ${name}: its roles are ${roles.join(', ')}`
     if (!isKind) return notKind
-    if (PERSONAL_ONLY[kind as Kind]) return PERSONAL_ONLY[kind as Kind]!
+    if (PEOPLE_ONLY[kind as Kind]) return PEOPLE_ONLY[kind as Kind]!
     if (aboutRole !== undefined && !roles.includes(aboutRole)) return `${aboutRole} is not a role in ${name}: its roles are ${roles.join(', ')}`
     return null
   }
@@ -704,9 +747,9 @@ export function fromFiles({ directory, labels, lists, markets: given }: Files): 
     lists,
     market: (name) => markets.get(name),
 
-    // The personal profile is named alone, (PERSONAL, kind, body), a market profile by its market and role.
+    // People is named alone, (PEOPLE, kind, body), a market profile by its market and role.
     checkEntry(first: string, second: string, third: unknown, fourth?: unknown, fifth?: string) {
-      const [name, role, kind, body, aboutRole] = first === PERSONAL ? [first, '', second, third, undefined] : [first, second, third as string, fourth, fifth]
+      const [name, role, kind, body, aboutRole] = first === PEOPLE ? [first, '', second, third, undefined] : [first, second, third as string, fourth, fifth]
       const wrong = named(name, role, kind, aboutRole)
       if (wrong) return wrong
       const market = markets.get(name)
@@ -715,9 +758,10 @@ export function fromFiles({ directory, labels, lists, markets: given }: Files): 
       const fields = fieldsOf(market, kind as Kind)
       const each = kind === 'listing' && holdsSpots(market!, role)
       const files = Array.isArray(body.files) ? body.files.map((file: unknown) => (isObject(file) ? file.sha256 : undefined)) : []
+      const carries = HANDSHAKEN.includes(kind as Kind) && has(body, HANDSHAKE)
       for (const [key, value] of Object.entries(body)) {
-        if (key === 'files') continue
-        if (!has(fields, key)) return `a ${kind} in ${market ? name : 'a personal profile'} has no field ${key}`
+        if (key === 'files' || (key === HANDSHAKE && carries)) continue
+        if (!has(fields, key)) return `a ${kind} in ${market ? name : 'People'} has no field ${key}`
         const is = kind === 'listing' ? role : aboutRole
         // With no role to go by, a field several only for some roles takes one answer or a list.
         const own = fields[key]!
@@ -742,12 +786,12 @@ export function fromFiles({ directory, labels, lists, markets: given }: Files): 
         if (!Array.isArray(answers) || answers.length === 0 || !distinct(answers) || !answers.every((v) => fitsOne(field, v, lists))) return `${key} takes ${takes(field, each)}`
         if (field.piece === 'photo' && !answers.every((sha256) => files.includes(sha256))) return `${key} names a file the body's files do not list`
       }
-      return null
+      return carries ? handshakeWrong(body[HANDSHAKE], body.subject) : null
     },
 
-    // As checkEntry: (PERSONAL, kind), or a market and a role.
+    // As checkEntry: (PEOPLE, kind), or a market and a role.
     ask(name: string, second: string, third?: string, fourth?: string) {
-      const [role, kind, aboutRole] = name === PERSONAL ? ['', second, undefined] : [second, third ?? 'listing', fourth]
+      const [role, kind, aboutRole] = name === PEOPLE ? ['', second, undefined] : [second, third ?? 'listing', fourth]
       const wrong = named(name, role, kind, aboutRole)
       if (wrong) throw new Error(wrong)
       const market = markets.get(name)

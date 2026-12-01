@@ -8,19 +8,21 @@ and names no content. Everything here is [CC0](LICENSE).
 
 | Path | What it is |
 |---|---|
-| [`directory.json`](directory.json), [`directory.md`](directory.md) | The list of markets, and the personal profile |
-| [`labels.json`](labels.json) | Every label there has ever been, `personal` first; it only grows |
+| [`directory.json`](directory.json), [`directory.md`](directory.md) | The list of markets, and People |
+| [`labels.json`](labels.json) | Every label there has ever been, `people` first; it only grows |
 | [`markets/<name>.json`](markets/) | One market |
 | [`build/`](build/) | [The pieces page](build/README.md), the standard every market is written in; the shared lists, the icons, the check, and the package programs import |
 
 ## Why markets are narrow
 
-A person's profiles come from one seed, one per market and role plus one personal profile, and
-nothing public links them. But anyone you deal with can learn who is behind your profile, then read
-all it did in that market: a narrower market shows them less.
+A person's profiles come from one seed, one per market and role plus People, and nothing one holds
+or signs ties it to another, unless one pays the other, a proof on one shows numbers few others
+have, or both hold something few others do, such as a contact or a photo. When each is written can
+still hint at it. But anyone you deal with can learn who is behind your profile, then read all it
+did in that market: a narrower market shows them less.
 
-Trust is about the person, not a role: it lives on their personal profile, in no market, where
-people vouch for each other, and reaches their other profiles by
+Trust is about the person, not a role: it lives in People, their one profile in no market, where
+they connect with people they know, and reaches their other profiles by
 [proofs](https://github.com/foundationforest/standard/blob/main/proofs/README.md) that name no
 profile. Ratings stay in a market, and are about skill. So splitting a market restarts only the
 ratings, which should restart when the skill changes.

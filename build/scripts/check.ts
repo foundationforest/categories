@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
 import { Ajv2020, type ErrorObject } from 'ajv/dist/2020.js'
-import { PERSONAL, PIECES, SHARED, UNITS, WAYS, type Personal } from '../src/markets.ts'
+import { HANDSHAKE, PEOPLE, PIECES, SHARED, UNITS, WAYS, type People } from '../src/markets.ts'
 
 // The checkout to check: this one, or the one its first argument names, as the tests do. The second
 // names a copy of main's markets/, build/lists.json and labels.json to compare with, as check.sh makes
@@ -85,7 +85,7 @@ agree('pieces', schema.$defs?.field?.properties?.piece?.enum, PIECES)
 agree('units', schema.$defs?.field?.properties?.unit?.enum, UNITS)
 agree('ways', schema.$defs?.start?.properties?.way?.enum, WAYS)
 agree('names a listing field may not take', schema.properties?.listing?.propertyNames?.not?.enum, Object.keys(SHARED.listing))
-agree('names a review field may not take', schema.properties?.review?.propertyNames?.not?.enum, Object.keys(SHARED.review))
+agree('names a review field may not take', schema.properties?.review?.propertyNames?.not?.enum, [...Object.keys(SHARED.review), HANDSHAKE])
 
 // One line per schema error, in plain words where ajv's own are unclear.
 const PLAIN: { [schemaPath: string]: string } = {
@@ -119,6 +119,7 @@ function say(e: ErrorObject): string {
     const name = JSON.stringify(e.propertyName)
     if (e.keyword === 'not' && e.propertyName === 'files') return `${at}: ${name} is not a field name: the standard keeps it for the files an entry names`
     if (e.keyword === 'not' && at === '/listing') return `${at}: ${name} is a field every listing may hold: build/README.md defines it, and no market lists it`
+    if (e.keyword === 'not' && e.propertyName === HANDSHAKE) return `${at}: ${name} is the handshake any review may carry: build/README.md defines it, and no market lists it`
     if (e.keyword === 'not') return `${at}: ${name} is a field every review holds: build/README.md defines it, and a market adds only others`
     return `${at}: ${name} is not a field name: a lowercase letter, then letters and digits, at most 64 characters`
   }
@@ -161,7 +162,7 @@ for (const file of files) {
   for (const e of errors) if (!repeats(e)) report(where, say(e))
 
   if (typeof market?.name === 'string' && `${market.name}.json` !== file) report(where, `its name is "${market.name}", so it must be markets/${market.name}.json`)
-  if (market?.name === PERSONAL) report(where, `/name: "${PERSONAL}" names the personal profile, which is in no market, so no market takes it`)
+  if (market?.name === PEOPLE) report(where, `/name: "${PEOPLE}" is People's label, the profile in no market, so no market takes it`)
   if (typeof market?.icon === 'string' && !iconNames.has(market.icon)) report(where, `/icon: "${market.icon}" is not a Phosphor icon: build/icons.json lists them`)
   const words: unknown[] = Array.isArray(market?.roles) ? market.roles.map((r: any) => r?.role) : []
   for (const word of new Set(words.filter((w, i) => typeof w === 'string' && words.indexOf(w) !== i))) report(where, `the role "${word}" is listed twice`)
@@ -388,17 +389,19 @@ if (MAIN !== undefined) {
   }
 }
 
-// 4: once every market passes, directory.json and directory.md, from the market files and the
-// personal profile's words below; and labels.json, every label there has ever been: main's, then each
-// new here, personal first, then each market's by number, its roles in file order. A label on main
-// gone here is written back, and fails: the list is for adding up what was said of a person across all
-// their profiles, so a label left out would let a reported profile be left out.
-/** The personal profile's name and words, as an app shows them. */
-const personal: Personal = {
-  name: PERSONAL,
-  summary: 'Vouch for people you know, and let them vouch for you.',
-  description: 'Your one profile in no market, for vouches and reports. Listings and reviews stay in each market.',
+// 4: once every market passes, directory.json and directory.md, from the market files and People's
+// words below; and labels.json, every label there has ever been: people first, then main's, then each
+// new here, each market's by number, its roles in file order. A label on main gone here is written
+// back, and fails: the list is for adding up what was said of a person across all their profiles, so a
+// label left out would let a reported profile be left out.
+/** People's name and words, as an app shows them. */
+const people: People = {
+  name: PEOPLE,
+  summary: 'Your one profile in no market, where you connect with people you know.',
+  description: 'Trust is about a person, so it lives here.',
 }
+/** The one label that ever left labels.json: People's before it was renamed, while nothing was launched. */
+const LEFT = 'personal'
 if (problems.size === 0) {
   const listed = markets
     .map(({ name, summary, description, status, icon, number, roles }) => ({ name, summary, description, status, icon, number, roles: roles.map(({ role, listings }: any) => ({ role, listings })) }))
@@ -406,14 +409,14 @@ if (problems.size === 0) {
   const lines = [
     '# Directory',
     '',
-    'Every market in [`markets/`](markets/), one line each, and the personal profile.',
+    'Every market in [`markets/`](markets/), one line each, and People.',
     '[`build/check.sh`](build/check.sh) writes this file and [`directory.json`](directory.json); nobody',
     'edits either by hand. What a market is: [`README.md`](README.md).',
     '',
     'A live market needs no payment between people yet, is polished, and from now on only grows. A',
     'beta market works, at your own risk, and may still change in any way.',
     '',
-    `The personal profile, \`${personal.name}\`: ${personal.summary} ${personal.description}`,
+    `People, \`${people.name}\`: ${people.summary} ${people.description}`,
     '',
   ]
   if (listed.length === 0) lines.push('No markets yet.')
@@ -423,18 +426,18 @@ if (problems.size === 0) {
     const said = [summary, ...(typeof description === 'string' ? [description] : [])].map(sentence).join(' ')
     lines.push(`- [\`${name}\`](markets/${name}.json) (${status}): ${said} Roles: ${roles.map((r: any) => `${r.role} (${r.listings})`).join(', ')}.`)
   }
-  // The labels: main's, or with nothing compared this checkout's, then each one new here.
+  // The labels: people, then main's, or with nothing compared this checkout's, then each one new here.
   const here = readIn(ROOT, 'labels.json')
   const labelsHere = labelsIn(here)
-  const labels = [...(labelsMain ?? labelsHere)]
+  const labels = [PEOPLE, ...(labelsMain ?? labelsHere).filter((label) => label !== PEOPLE && label !== LEFT)]
   const byNumber = [...markets].sort((a, b) => a.number - b.number)
-  for (const label of [PERSONAL, ...byNumber.flatMap(({ name, roles }) => roles.map(({ role }: any) => `${name}/${role}`))]) {
+  for (const label of byNumber.flatMap(({ name, roles }) => roles.map(({ role }: any) => `${name}/${role}`))) {
     if (!labels.includes(label)) labels.push(label)
   }
   // A file here that is no list, such as one left mid-merge, is only stale.
-  const gone = Array.isArray(here) ? (labelsMain ?? []).filter((label) => !labelsHere.includes(label)) : []
+  const gone = Array.isArray(here) ? (labelsMain ?? []).filter((label) => label !== LEFT && !labelsHere.includes(label)) : []
   const written = {
-    'directory.json': `${JSON.stringify({ personal, markets: listed }, null, 2)}\n`,
+    'directory.json': `${JSON.stringify({ people, markets: listed }, null, 2)}\n`,
     'directory.md': `${lines.join('\n')}\n`,
     'labels.json': `${JSON.stringify(labels, null, 2)}\n`,
   }
