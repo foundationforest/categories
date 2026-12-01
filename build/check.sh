@@ -12,18 +12,19 @@
 #      each key for the piece it opens, a price opening per hour only where it may be, each role one
 #      of the market's, each label for one of its field's values;
 #   3. each market's name equal to its file's name, which also keeps every name unique, and never
-#      personal, the personal profile's; and no two markets with the same icon or the same number;
+#      people, People's label; and no two markets with the same icon or the same number;
 #   4. against a commit, origin/main or the one the first argument names: each shared list only
 #      grows; each market live there only grows, on its rules, so whatever was posted in it still
 #      fits and every profile stays what it is, and keeps its number; and a market not there starts
 #      as beta and takes the next number after the highest there. With no such commit it says so and
 #      compares nothing, except in CI, where it fails;
-#   5. when every market passes, directory.json (the personal profile's name and words, and each
-#      market's name, summary, description, status, icon, number and roles) and directory.md as the
-#      market files write them, sorted by name; and labels.json, every label there has ever been:
-#      main's, then each new here, personal first, then each market's by number. A label on main and
-#      gone here fails. When any of the three is stale, rewrites it and fails, so the new copy gets
-#      committed. Nobody edits them by hand.
+#   5. when every market passes, directory.json (People's name and words, and each market's name,
+#      summary, description, status, icon, number and roles) and directory.md as the market files
+#      write them, sorted by name; and labels.json, every label there has ever been: people first,
+#      then main's, then each new here, each market's by number. A label on main and gone here fails,
+#      but personal, People's label before it was renamed, while nothing was launched. When any of
+#      the three is stale, rewrites it and fails, so the new copy gets committed. Nobody edits them by
+#      hand.
 # The check itself is scripts/check.ts. Needs Node 22.18 or later, npm and git; installs the locked
 # packages into build/node_modules on first run. Exit 0 when everything passes, 1 when anything
 # fails.

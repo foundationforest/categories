@@ -1,6 +1,6 @@
 # Pieces
 
-The standard for what entries hold in every Forest market, and in the personal profile.
+The standard for what entries hold in every Forest market, and in People.
 
 ## The rule
 
@@ -87,7 +87,7 @@ as [the standard names a file](https://github.com/foundationforest/standard/blob
 
 | Key | Holds |
 |---|---|
-| `name` | The file's name: lowercase letters, digits and single hyphens, at most 64; never `personal`, the personal profile's label. |
+| `name` | The file's name: lowercase letters, digits and single hyphens, at most 64; never `people`, People's label. |
 | `summary` | What the dealing is: one line, at most 80 characters. |
 | `description` | Optional: more, in one line. |
 | `status` | `beta` or `live`. |
@@ -99,7 +99,7 @@ as [the standard names a file](https://github.com/foundationforest/standard/blob
 | `review` | Optional: the fields a review here adds. |
 
 A field's name is a lowercase letter, then letters and digits, at most 64, never `files`, `title`,
-`contact`, or in a review `subject`, `listing`, `score` or `text`. The shortest field is
+`contact`, or in a review `subject`, `listing`, `score`, `text` or `handshake`. The shortest field is
 `{ "piece": "text" }`.
 
 A field's **rules**:
@@ -129,35 +129,59 @@ Its **suggestions**, under `ask`, are checked only for being well formed:
 
 ## Profiles and labels
 
-Each profile has a label: `<market>/<role>`, or `personal` for a person's one profile in no market,
-since trust is about a person, not a role. One word with no slash, `personal` is never a market's
-label. [`directory.json`](../directory.json) holds its name and words, beside the markets.
+Each profile has a label: `<market>/<role>`, or `people` for People, a person's one profile in no
+market, where they connect with people they know: trust is about a person, not a role, so it lives
+here. One word with no slash, `people` is never a market's label.
+[`directory.json`](../directory.json) holds its name and words, beside the markets.
 
-[`labels.json`](../labels.json) lists every label there has ever been: `personal`, then each
+[`labels.json`](../labels.json) lists every label there has ever been: `people`, then each
 `<market>/<role>`, in the order added. It is for adding up what was said of a person across all their
 profiles, so it only grows, keeping a renamed or removed market's labels: one left out would leave a
 reported profile out. `check.sh` writes it, main's labels and then each new here, and fails when one
 on main is gone.
 
-## Reviews, vouches and reports
+## Reviews, reports, connections and vouches
 
 | Kind | At | In | Says | Fields |
 |---|---|---|---|---|
 | review | `review/<id>` | a market profile | how a deal with the profile went | `subject`, `listing`, `score`, `text`, and the market's `review` fields |
-| vouch | `vouch/<id>` | a personal profile | "I know this profile is real and honest." | `subject`, `text` |
 | report | `report/<id>` | any profile | "This profile is fake or a scam." | `subject`, `text` |
+| connection | `connection/<id>` | People | "We know each other." | `subject` |
+| vouch | `vouch/<id>` | People | "I know this profile is real and honest." | `subject`, `text` |
 
-`checkEntry` refuses each elsewhere, and a listing in a personal profile. A vouch's subject is a
-personal profile too, but an entry cannot show its subject's label, so that is each index's check.
+Connections replace vouches, and our index counts no report in People: both leave with our AI
+connector's next change.
+
+`checkEntry` refuses each elsewhere, and a listing in People. The subject of a connection or a vouch
+is a People profile too, but an entry cannot show its subject's label, so that is each index's check.
+So is whether a connection counts: only when both people hold one about each other, and either
+removes theirs at any time.
 
 Each must hold `subject`, the address of the profile it is about. `listing` is the deal's listing,
 `<profile address>/listing/<id>`. `score` is a number from `"1"` to `"10"`, at most one decimal.
 
-Every listing may hold `title` and `contact`, as text. A title says what the listing is in a few
-words: one line of at most 60 characters, so a card, a message or a search result shows it whole.
-Where a listing has none, a reader shows the start of its description instead. A contact is how to
-reach the writer outside Forest: it is public, and the same contact on two profiles links them. No
-market lists these.
+## Handshakes
+
+A review or a report may carry `handshake`, so a reader can tell its subject took part in the deal:
+two taps, one each way between the writer and the subject, dated within one day of each other. A tap
+is one message as
+[the standard signs one](https://github.com/foundationforest/standard/blob/main/folders/README.md#the-inbox),
+signed by its sender's own main key, so it names no access key; its body is only
+`{ "handshake": true }`, the package's `TAP_BODY`; and the entry keeps it exactly as signed. Either
+side taps first, at any time, before or after the deal. The writer's tap, whose mirror is the
+subject's:
+
+```json
+{ "from": "<writer>", "to": "<subject>", "time": 1764590400000, "body": { "handshake": true }, "sig": "<base64url>" }
+```
+
+The package imports nothing, so `checkEntry` checks all of that but the signatures and who wrote the
+entry; a tap may also hold `host`, as any message may. Whether the signatures hold, whether the
+writer is the other side, and whether an entry with no handshake counts are each index's: this repo
+says what a handshake is, never that one is required. `ask` never lists it: the app attaches it.
+
+A deal is private until one side writes a review or a report; then its handshake is public: who
+dealt with whom, and when each tapped. Each tap's date is its sender's own word.
 
 ## Status
 
@@ -173,16 +197,16 @@ market that must break becomes a new market, with a new name.
 code from strings.
 
 ```ts
-import { PERSONAL, labelOf, loadMarkets, valuesOf } from '@foundationforest/markets'
+import { PEOPLE, labelOf, loadMarkets, valuesOf } from '@foundationforest/markets'
 
 const markets = loadMarkets() // the checkout it sits in, or loadMarkets(dir)
 markets.checkEntry('knitting', 'client', 'listing', body) // null, or why it does not fit
-markets.checkEntry(PERSONAL, 'vouch', body) // the personal profile, which has no role
+markets.checkEntry(PEOPLE, 'connection', body) // People, which has no role
 markets.labels // labels.json: every label there has ever been
 markets.match(field, a, b) // a is the offer's
 markets.read(field, value) // "Sat, Dec 5 at 10:00"
 markets.read(field, value, { full: true }) // "Saturday, December 5 · 10:00 to 13:00"
-markets.ask('knitting', 'client') // the fields to ask, in order; ask(PERSONAL, 'vouch') too
+markets.ask('knitting', 'client') // the fields to ask, in order; ask(PEOPLE, 'connection') too
 valuesOf(field, markets.lists) // a choice's values
 labelOf(field, 'es', markets.lists) // "Spanish"
 ```

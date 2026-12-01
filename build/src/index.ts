@@ -8,9 +8,9 @@ import { fileURLToPath } from 'node:url'
 import { fromFiles, type Directory, type Lists, type Market, type Markets } from './markets.ts'
 
 export {
-  PERSONAL, PIECES, SHARED, UNITS, WAYS, WEEKDAYS, labelOf, nameWords, previewOf, valuesOf, wordsOf,
+  HANDSHAKE, PEOPLE, PIECES, SHARED, TAP_BODY, UNITS, WAYS, WEEKDAYS, labelOf, nameWords, previewOf, valuesOf, wordsOf,
   type Ask, type Asked, type DateValue, type Directory, type Field, type Fields, type Kind, type Lists, type Market, type Markets, type Named,
-  type NumberValue, type Options, type Personal, type Piece, type PlaceValue, type PriceValue, type Role, type Start, type Status, type Unit, type Way, type Weekday, type Words,
+  type NumberValue, type Options, type People, type Piece, type PlaceValue, type PriceValue, type Role, type Start, type Status, type Tap, type Unit, type Way, type Weekday, type Words,
 } from './markets.ts'
 
 /** The checkout this package sits in: src/ and dist/ are in build/, which is in the checkout. */

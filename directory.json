@@ -1,8 +1,8 @@
 {
-  "personal": {
-    "name": "personal",
-    "summary": "Vouch for people you know, and let them vouch for you.",
-    "description": "Your one profile in no market, for vouches and reports. Listings and reviews stay in each market."
+  "people": {
+    "name": "people",
+    "summary": "Your one profile in no market, where you connect with people you know.",
+    "description": "Trust is about a person, so it lives here."
   },
   "markets": [
     {

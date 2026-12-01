@@ -13,19 +13,19 @@ import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { loadMarkets as loadGiven, previewOf as previewGiven, type Files } from '../src/browser.ts'
 import { labelOf as labelGiven, valuesOf as valuesGiven } from '../src/browser.ts'
-import { PERSONAL, SHARED, labelOf, loadMarkets, nameWords, previewOf, valuesOf, type Asked, type Directory, type Field, type Market, type Markets, type Named } from '../src/index.ts'
+import { HANDSHAKE, PEOPLE, SHARED, TAP_BODY, labelOf, loadMarkets, nameWords, previewOf, valuesOf, type Asked, type Directory, type Field, type Market, type Markets, type Named } from '../src/index.ts'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 const json = (path: string) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'))
 const knitting: Market = JSON.parse(readFileSync(new URL('knitting.json', import.meta.url), 'utf8'))
 const lists = json('build/lists.json')
 
-/** The test market's files, with this checkout's personal profile, and a checkout of them alone, for the Node entry to read. */
+/** The test market's files, with this checkout's People, and a checkout of them alone, for the Node entry to read. */
 const directory: Directory = {
-  personal: json('directory.json').personal,
+  people: json('directory.json').people,
   markets: [{ name: knitting.name, summary: knitting.summary, description: knitting.description, status: knitting.status, icon: knitting.icon, number: knitting.number, roles: knitting.roles }],
 }
-const labels = [PERSONAL, 'knitting/knitter', 'knitting/client']
+const labels = [PEOPLE, 'knitting/knitter', 'knitting/client']
 const files: Files = { directory, labels, lists, markets: [knitting] }
 const checkout = mkdtempSync(join(tmpdir(), 'markets-'))
 after(() => rmSync(checkout, { recursive: true, force: true }))
@@ -50,9 +50,9 @@ const both = <M extends 'checkEntry' | 'ask' | 'match' | 'read'>(method: M, ...a
 }
 const check = (...args: Parameters<Markets['checkEntry']>) => both('checkEntry', ...args)
 const ask = (...args: Parameters<Markets['ask']>) => both('ask', ...args)
-// The personal profile's form, named alone: Parameters reads only the last overload, the market's.
-const mine = (kind: string, body: unknown) => (both as (...args: unknown[]) => string | null)('checkEntry', PERSONAL, kind, body)
-const askMine = (kind: string) => (both as (...args: unknown[]) => Asked[])('ask', PERSONAL, kind)
+// People's form, named alone: Parameters reads only the last overload, the market's.
+const mine = (kind: string, body: unknown) => (both as (...args: unknown[]) => string | null)('checkEntry', PEOPLE, kind, body)
+const askMine = (kind: string) => (both as (...args: unknown[]) => Asked[])('ask', PEOPLE, kind)
 const today = { today: '2026-11-17' }
 const match = (field: Named, a: unknown, b: unknown) => both('match', field, a, b, today)
 const read = (field: Field, value: unknown) => both('read', field, value, today)
@@ -69,7 +69,7 @@ const listing = (role: string, body: object) => check(K, role, 'listing', body)
 test('the package reads a checkout: this one, by default or named, and the test market', () => {
   const here = loadMarkets()
   assert.deepEqual(here.directory, json('directory.json'))
-  assert.equal(here.directory.personal.name, PERSONAL)
+  assert.equal(here.directory.people.name, PEOPLE)
   assert.deepEqual(here.labels, json('labels.json'))
   assert.deepEqual(markets.labels, labels)
   assert.deepEqual(here.lists, lists)
@@ -93,7 +93,7 @@ test('the browser entry holds the same files, and needs each market the director
 test('the market, the role, the kind and the body are named before any field', () => {
   assert.equal(check('weaving', 'weaver', 'listing', {}), 'weaving is not a market in the directory')
   assert.equal(check(K, 'seller', 'listing', {}), 'seller is not a role in knitting: its roles are knitter, client')
-  assert.equal(check(K, 'knitter', 'offer', {}), 'offer is not a kind of entry: the kinds are listing, review, vouch and report')
+  assert.equal(check(K, 'knitter', 'offer', {}), 'offer is not a kind of entry: the kinds are listing, review, vouch, report and connection')
   assert.equal(check(K, 'knitter', 'review', { subject }, 'seller'), 'seller is not a role in knitting: its roles are knitter, client')
   assert.equal(check(K, 'knitter', 'listing', null), 'a listing is an object of its fields')
   assert.equal(check(K, 'knitter', 'listing', ['hat']), 'a listing is an object of its fields')
@@ -289,30 +289,83 @@ test('a review holds the fields every review holds, and its market adds others, 
   assert.equal(check(K, 'client', 'report', { subject, score: '1' }), 'a report in knitting has no field score')
 })
 
-test('the personal profile holds vouches and reports, and nothing else; a vouch fits nowhere else, and a report anywhere', () => {
-  assert.equal(PERSONAL, 'personal')
+test('People holds connections, vouches and reports, and nothing else; a connection or a vouch fits nowhere else, and a report anywhere', () => {
+  assert.equal(PEOPLE, 'people')
   for (const kind of ['vouch', 'report']) {
     assert.equal(mine(kind, { subject, text: 'I have known them for years.' }), null)
     assert.equal(mine(kind, { text: 'x' }), `a ${kind} names its subject: the address of the profile it is about`)
-    assert.equal(mine(kind, { subject, score: '1' }), `a ${kind} in a personal profile has no field score`)
+    assert.equal(mine(kind, { subject, score: '1' }), `a ${kind} in People has no field score`)
     assert.equal(mine(kind, null), `a ${kind} is an object of its fields`)
   }
+  // A connection says "we know each other", and holds its subject alone.
+  assert.equal(mine('connection', { subject }), null)
+  assert.equal(mine('connection', {}), 'a connection names its subject: the address of the profile it is about')
+  assert.equal(mine('connection', { subject, text: 'Old friends.' }), 'a connection in People has no field text')
+  assert.equal(mine('connection', { subject: [subject] }), 'subject takes text')
   assert.equal(check(K, 'client', 'report', { subject, text: 'The jumper was never sent.' }), null)
-  const vouch = 'a vouch fits only in a personal profile: trust is about a person, not a role in a market'
-  for (const { role } of knitting.roles) assert.equal(check(K, role, 'vouch', { subject, text: 'Real and honest.' }), vouch)
+  for (const kind of ['vouch', 'connection']) {
+    const there = `a ${kind} fits only in People: trust is about a person, not a role in a market`
+    for (const { role } of knitting.roles) assert.equal(check(K, role, kind, { subject }), there)
+    assert.throws(() => markets.ask(K, 'knitter', kind), { message: there })
+  }
   const listing = 'a listing fits only in a market profile: it offers or requests as a role in a market'
   const review = 'a review fits only in a market profile: ratings stay in a market, and are about skill'
   assert.equal(mine('listing', { title: 'Merino hats' }), listing)
   assert.equal(mine('listing', {}), listing)
   assert.equal(mine('review', { subject, score: '9' }), review)
-  assert.equal(mine('offer', {}), 'offer is not a kind of entry: the kinds are listing, review, vouch and report')
-  // ask agrees: the personal profile asks a vouch or a report, and a market profile never a vouch.
+  assert.equal(mine('offer', {}), 'offer is not a kind of entry: the kinds are listing, review, vouch, report and connection')
+  // ask agrees: People asks a connection, a vouch or a report, and a market profile never a connection or a vouch.
+  assert.deepEqual(askMine('connection').map((f) => f.name), ['subject'])
+  assert.equal(askMine('connection')[0]!.question, 'Who do you know?')
   assert.deepEqual(askMine('vouch').map((f) => f.name), ['subject', 'text'])
   assert.equal(askMine('vouch')[1]!.question, 'How do you know they are real and honest?')
   assert.deepEqual(askMine('report').map((f) => f.name), ['subject', 'text'])
-  assert.throws(() => markets.ask(PERSONAL, 'listing'), { message: listing })
-  assert.throws(() => markets.ask(PERSONAL, 'review'), { message: review })
-  assert.throws(() => markets.ask(K, 'knitter', 'vouch'), { message: vouch })
+  assert.throws(() => markets.ask(PEOPLE, 'listing'), { message: listing })
+  assert.throws(() => markets.ask(PEOPLE, 'review'), { message: review })
+})
+
+test('a review or a report may carry a handshake: two taps, one each way between the writer and the subject, within a day', () => {
+  const writer = 'Hx3hWq9kVwqTdP1aYbJ6S2mC7nR8eF4gL5uZ2vX9tKcA'
+  const [t, day] = [1764590400000, 86_400_000]
+  const tap = (from: string, to: string, time: number) => ({ from, to, time, body: TAP_BODY, sig: 'A'.repeat(86) })
+  const handshake = [tap(writer, subject, t), tap(subject, writer, t + day)]
+  const review = (value: unknown) => check(K, 'client', 'review', { subject, score: '9', handshake: value }, 'knitter')
+  assert.equal(HANDSHAKE, 'handshake')
+  assert.deepEqual(TAP_BODY, { handshake: true })
+  assert.equal(review(handshake), null)
+  // Either side taps first, and a tap may name its sender's host, as any message may.
+  assert.equal(review([...handshake].reverse()), null)
+  assert.equal(review([{ ...handshake[0], host: 'https://host.example' }, handshake[1]]), null)
+  assert.equal(check(K, 'client', 'report', { subject, text: 'The jumper was never sent.', handshake }), null)
+  assert.equal(mine('report', { subject, text: 'Not who they say.', handshake }), null)
+  // Only a review and a report carry one.
+  assert.equal(listing('client', { handshake }), 'a listing in knitting has no field handshake')
+  for (const kind of ['vouch', 'connection']) assert.equal(mine(kind, { subject, handshake }), `a ${kind} in People has no field handshake`)
+  // What needs no signature, each in its own words, after every field.
+  assert.equal(check(K, 'client', 'review', { subject, score: '11', handshake: [] }, 'knitter'), 'score takes one number from "1" to "10" with at most one decimal, such as "8.5"')
+  const two = 'handshake takes two taps, one each way between the writer and the subject'
+  for (const wrong of [[], [handshake[0]], [...handshake, handshake[0]], handshake[0], true]) assert.equal(review(wrong), two)
+  assert.equal(review([{ ...handshake[0], key: writer }, handshake[1]]), "handshake's taps name no access key: each is signed by its sender's own main key")
+  const shape = "handshake's taps are each a message as the standard signs one: { from, to, time, body, sig }, and host if wanted; from, to, sig and host as text, time whole milliseconds since 1970"
+  for (const wrong of [{ files: [] }, { time: String(t) }, { time: -1 }, { time: 1.5 }, { sig: 1 }, { host: null }, { from: null }]) {
+    assert.equal(review([{ ...handshake[0], ...wrong }, handshake[1]]), shape)
+  }
+  const { sig: _sig, ...unsigned } = handshake[0]!
+  assert.equal(review([unsigned, handshake[1]]), shape)
+  assert.equal(review(['tap', handshake[1]]), shape)
+  for (const body of [{ text: 'handshake' }, { handshake: true, listing: 'jumper' }, { handshake: 'yes' }, undefined]) {
+    const { body: _body, ...rest } = handshake[0]!
+    assert.equal(review([body === undefined ? rest : { ...rest, body }, handshake[1]]), 'handshake\'s taps each hold the body { "handshake": true }, and nothing else')
+  }
+  const mirror = "handshake's taps go one each way between two profiles: each one's from is the other's to"
+  assert.equal(review([handshake[0], handshake[0]]), mirror)
+  assert.equal(review([tap(subject, subject, t), tap(subject, subject, t)]), mirror)
+  const other = 'Ck2LpQ8wZr5TvN1yHs7Bd3Fm9Gx4Jc6Ka2Wq5Ue8Rt1Y'
+  assert.equal(review([tap(writer, other, t), tap(other, writer, t)]), "handshake's taps are one to the subject and one from it")
+  assert.equal(review([tap(writer, subject, t), tap(subject, writer, t - day - 1)]), "handshake's taps are dated within one day of each other")
+  // No form asks for one: the app attaches it.
+  assert.ok(!ask(K, 'client', 'review', 'knitter').some((f) => f.name === HANDSHAKE))
+  assert.ok(!ask(K, 'client', 'report').some((f) => f.name === HANDSHAKE))
 })
 
 // Question 2: do these two answers match?

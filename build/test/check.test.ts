@@ -83,19 +83,19 @@ test('the test market passes, and the directory holds what a list of markets sho
   assert.deepEqual(listed[0], { name: 'knitting', summary, description, status: 'live', icon: 'yarn', number: 1, roles })
   // With no icon and no description, the directory leaves them out.
   assert.deepEqual(Object.keys(listed[1]), ['name', 'summary', 'status', 'number', 'roles'])
-  // The personal profile, beside the markets, with its name and words.
-  const personal = JSON.parse(ran.directory!).personal
-  assert.deepEqual(personal, json('directory.json').personal)
-  assert.deepEqual(Object.keys(personal), ['name', 'summary', 'description'])
-  assert.equal(personal.name, 'personal')
+  // People, beside the markets, with its name and words.
+  const people = JSON.parse(ran.directory!).people
+  assert.deepEqual(people, json('directory.json').people)
+  assert.deepEqual(Object.keys(people), ['name', 'summary', 'description'])
+  assert.equal(people.name, 'people')
   const lines = ran.md!.split('\n')
-  assert.ok(lines.includes(`The personal profile, \`personal\`: ${personal.summary} ${personal.description}`))
+  assert.ok(lines.includes(`People, \`people\`: ${people.summary} ${people.description}`))
   assert.ok(lines.includes(`- [\`knitting\`](markets/knitting.json) (live): ${summary} ${description} Roles: knitter (offers), client (requests).`))
   assert.ok(lines.includes('- [`weaving`](markets/weaving.json) (beta): Weavers weave cloth to order. Roles: knitter (offers), client (requests).'))
 })
 
-test("no market is named personal, the personal profile's label", () => {
-  assert.equal(run({ markets: [{ ...copy('personal'), status: 'beta' }] }).stderr, 'markets/personal.json:\n  - /name: "personal" names the personal profile, which is in no market, so no market takes it\n')
+test("no market is named people, People's label", () => {
+  assert.equal(run({ markets: [{ ...copy('people'), status: 'beta' }] }).stderr, 'markets/people.json:\n  - /name: "people" is People\'s label, the profile in no market, so no market takes it\n')
 })
 
 test('the shortest market file is names and pieces', () => {
@@ -164,6 +164,7 @@ test('the shared names keep their meaning, and a market never lists the fields e
   assert.equal(said((m) => (m.listing.contact = { piece: 'text' })), of('/listing: "contact" is a field every listing may hold: build/README.md defines it, and no market lists it'))
   assert.equal(said((m) => (m.listing.title = { piece: 'text' })), of('/listing: "title" is a field every listing may hold: build/README.md defines it, and no market lists it'))
   assert.equal(said((m) => (m.review.score = { piece: 'number' })), of('/review: "score" is a field every review holds: build/README.md defines it, and a market adds only others'))
+  assert.equal(said((m) => (m.review.handshake = { piece: 'text' })), of('/review: "handshake" is the handshake any review may carry: build/README.md defines it, and no market lists it'))
   assert.equal(said((m) => (m.listing.files = { piece: 'photo' })), of('/listing: "files" is not a field name: the standard keeps it for the files an entry names'))
   assert.equal(said((m) => (m.listing['start-time'] = { piece: 'date' })), of('/listing: "start-time" is not a field name: a lowercase letter, then letters and digits, at most 64 characters'))
 })
@@ -273,13 +274,13 @@ test('a beta market renamed is a new market: it takes the next number, and its o
   assert.equal(run({ markets: [main[0], renamed(main[1].number)] }, { markets: main }).stderr, `markets/goods-selling.json:\n  - /number is ${main[1].number}, but a market new here takes the next number after the highest on main, ${next - 1}: here ${next}\n`)
 })
 
-test("labels.json holds every label there has ever been: main's, then each new here, personal first, then each market's by number", () => {
+test("labels.json holds every label there has ever been: people first, then main's, then each new here, each market's by number", () => {
   const knit = { ...copy(), status: 'beta' }
   const goods = { ...copy('goods'), status: 'beta' }
-  // With no labels yet: personal, then each market's labels by number, not name, each one's roles in
+  // With no labels yet: people, then each market's labels by number, not name, each one's roles in
   // file order.
   assert.ok(knit.number < goods.number)
-  const fresh = ['personal', 'knitting/knitter', 'knitting/client', 'goods/knitter', 'goods/client']
+  const fresh = ['people', 'knitting/knitter', 'knitting/client', 'goods/knitter', 'goods/client']
   assert.equal(run({ markets: [knit, goods] }).labels, labelsText(fresh))
   assert.equal(run({ markets: [knit, goods] }, { markets: [knit, goods] }).labels, labelsText(fresh))
   const main = { markets: [knit, goods], labels: fresh }
@@ -294,16 +295,23 @@ test("labels.json holds every label there has ever been: main's, then each new h
   assert.equal(run({ markets: [knit, goods], labels: fresh }, main).stderr, directoryStale)
   // A label on main gone here fails, and is written back where it was; one only here, not on main and
   // of no market here, is left out.
-  const lost = run({ markets: [knit], labels: ['personal', 'knitting/knitter', 'knitting/client', 'goods/knitter', 'felting/knitter'] }, main)
+  const lost = run({ markets: [knit], labels: ['people', 'knitting/knitter', 'knitting/client', 'goods/knitter', 'felting/knitter'] }, main)
   assert.equal(lost.stderr, `${directoryStale}labels.json:\n  - "goods/client" is gone, and on main: a label stays for good, or a reported profile with it could be left out\n${labelsStale}`)
   assert.equal(lost.labels, labelsText(fresh))
   // One that is no list, such as one left mid-merge, is only stale, and written again.
-  const merged = run({ markets: [knit, goods], labels: '<<<<<<< HEAD\n["personal"]\n' }, main)
+  const merged = run({ markets: [knit, goods], labels: '<<<<<<< HEAD\n["people"]\n' }, main)
   assert.equal(merged.stderr, stale)
   assert.equal(merged.labels, labelsText(fresh))
   // With no copy of main, the labels here are kept, and each new one added.
-  const kept = ['personal', 'goods/knitter', 'knitting/knitter']
+  const kept = ['people', 'goods/knitter', 'knitting/knitter']
   assert.equal(run({ markets: [knit], labels: kept }).labels, labelsText([...kept, 'knitting/client']))
+  // personal, People's label before it was renamed, is the one label on main that may go: people takes
+  // its place, first.
+  const before = { markets: [knit, goods], labels: ['personal', ...fresh.slice(1)] }
+  const moved = run(before, before)
+  assert.equal(moved.stderr, stale)
+  assert.equal(moved.labels, labelsText(fresh))
+  assert.equal(run({ markets: [knit, goods], labels: fresh }, before).stderr, directoryStale)
 })
 
 // Each case is a market of its own, named for the case, live on main unless it says otherwise, and

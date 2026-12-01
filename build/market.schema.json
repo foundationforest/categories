@@ -33,10 +33,10 @@
       "items": { "type": "string" }
     },
     "review": {
-      "description": "The fields a review here holds besides the ones every review holds, by name.",
+      "description": "The fields a review here holds besides the ones every review holds, by name; never handshake, which any review may carry.",
       "$ref": "#/$defs/fields",
       "type": "object",
-      "propertyNames": { "not": { "enum": ["subject", "listing", "score", "text"] } }
+      "propertyNames": { "not": { "enum": ["subject", "listing", "score", "text", "handshake"] } }
     }
   },
   "$defs": {

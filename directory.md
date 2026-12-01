@@ -1,13 +1,13 @@
 # Directory
 
-Every market in [`markets/`](markets/), one line each, and the personal profile.
+Every market in [`markets/`](markets/), one line each, and People.
 [`build/check.sh`](build/check.sh) writes this file and [`directory.json`](directory.json); nobody
 edits either by hand. What a market is: [`README.md`](README.md).
 
 A live market needs no payment between people yet, is polished, and from now on only grows. A
 beta market works, at your own risk, and may still change in any way.
 
-The personal profile, `personal`: Vouch for people you know, and let them vouch for you. Your one profile in no market, for vouches and reports. Listings and reviews stay in each market.
+People, `people`: Your one profile in no market, where you connect with people you know. Trust is about a person, so it lives here.
 
 - [`goods-selling`](markets/goods-selling.json) (beta): Buy and sell everyday things, new or used. Selling, not renting; not motor vehicles or homes. If it has to be shipped, keep to things you could afford to lose. Roles: seller (offers), buyer (requests).
 - [`home-cleaning`](markets/home-cleaning.json) (beta): Find someone to clean your home, or offer to clean. Cleaning in a home. Repairs are home-repair, and garden work is home-gardening. Roles: cleaner (offers), client (requests).
