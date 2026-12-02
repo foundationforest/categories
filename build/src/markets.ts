@@ -3,6 +3,7 @@
 //   2. match: do these two answers of one field match?
 //   3. read: how does this answer read, in plain English? A helper, not part of the standard.
 //   4. ask: what does this market ask this role?
+// And one that needs no market, checkConnect: is this message a connect message?
 // Both entries use it: index.ts reads the files from a checkout, browser.ts takes them from a page. It
 // imports nothing and makes no code from strings, so it runs where a content security policy forbids
 // eval. Time zones are read through Intl, which every runtime has.
@@ -110,7 +111,26 @@ export const TAP_BODY = { handshake: true } as const
  * time is its sender's own word.
  */
 export type Tap = { from: string; to: string; host?: string; time: number; body: typeof TAP_BODY; sig: string }
-const TAP_KEYS = ['from', 'to', 'host', 'time', 'body', 'sig']
+/** A connect message's body: the one spelling that says a message asks to connect; beside it, if wanted, name and proof. */
+export const CONNECT_BODY = { connect: true } as const
+/**
+ * A connect message: one message as the standard signs one, from one People profile to another, signed by
+ * its sender's own main key, so it names no access key, and never published. Its name is what the sender
+ * asks to be called, only their word; its proof a facts proof as the standard writes one in JSON, made from
+ * the sender's People profile for the receiver. Once each has sent the other one, each app writes its own
+ * connection.
+ */
+export type ConnectMessage = {
+  from: string
+  to: string
+  host?: string
+  time: number
+  body: typeof CONNECT_BODY & { name?: string; proof?: { label: typeof PEOPLE; profile: string; to: string; [key: string]: unknown } }
+  sig: string
+}
+/** The keys of a tap and of a connect message: a message as the standard signs one, with no access key and no files. */
+const MESSAGE_KEYS = ['from', 'to', 'host', 'time', 'body', 'sig']
+const CONNECT_KEYS = ['connect', 'name', 'proof']
 
 // How each piece is written, for programs that type their answers.
 /** One number as decimal text, or from one to another, either end left out for no limit. */
@@ -164,15 +184,19 @@ export const SHARED: { [kind in Kind]: Fields } = {
   },
 }
 
+/**
+ * A title or a connect message's name, each shown whole, on a card, in a message, in search or beside a
+ * person: one line, not only spaces, of at most 60 characters, counted as characters, not code units, by
+ * the u flag.
+ */
+const LINE = { fits: /^(?=[^\r\n]*\S)[^\r\n]{1,60}$/u, takes: 'one line of at most 60 characters' }
 /** Spots: one whole number from 0. */
 const SPOTS_FITS = /^(0|[1-9][0-9]*)$/
 const SPOTS_TAKES = 'one whole number from 0 as decimal text, such as "4", where "0" is full'
 /** What a name the format knows takes beyond its piece, by kind. */
 const MEANS: { [kind in Kind]?: { [name: string]: { fits: RegExp; takes: string } } } = {
   listing: {
-    // A title is shown whole on a card, in a message and in search: one line, not only spaces, of at
-    // most 60 characters, counted as characters, not code units, by the u flag.
-    title: { fits: /^(?=[^\r\n]*\S)[^\r\n]{1,60}$/u, takes: 'one line of at most 60 characters' },
+    title: LINE,
     [SPOTS]: { fits: SPOTS_FITS, takes: SPOTS_TAKES },
   },
   review: {
@@ -494,6 +518,19 @@ const takes = (field: Field, each = false): string => {
   return field.several ? list : one
 }
 
+/** What a tap and a connect message each are, in words: a message as the standard signs one. */
+const MESSAGE_TAKES = 'a message as the standard signs one: { from, to, time, body, sig }, and host if wanted; from, to, sig and host as text, time whole milliseconds since 1970'
+/**
+ * Whether `v` holds a message's keys, and no access key or files, as a tap and a connect message do: from,
+ * to, sig and host as text, time whole milliseconds since 1970. Its body is each one's own to check.
+ */
+const isMessage = (v: unknown): v is Omit<Tap, 'body'> & { body: unknown } =>
+  isObject(v) &&
+  only(v, MESSAGE_KEYS) &&
+  [v.from, v.to, v.sig, ...(has(v, 'host') ? [v.host] : [])].every((text) => typeof text === 'string') &&
+  Number.isSafeInteger(v.time) &&
+  (v.time as number) >= 0
+
 /**
  * Why `value` is no handshake for an entry about `subject`, or null when it is one, as far as needs no
  * signature: two taps, each the other's mirror, one of them to the subject, neither naming an access key,
@@ -504,19 +541,36 @@ const handshakeWrong = (value: unknown, subject: unknown): string | null => {
   if (!Array.isArray(value) || value.length !== 2) return `${HANDSHAKE} takes two taps, one each way between the writer and the subject`
   for (const tap of value) {
     if (isObject(tap) && has(tap, 'key')) return `${HANDSHAKE}'s taps name no access key: each is signed by its sender's own main key`
-    const shaped =
-      isObject(tap) &&
-      only(tap, TAP_KEYS) &&
-      [tap.from, tap.to, tap.sig, ...(has(tap, 'host') ? [tap.host] : [])].every((text) => typeof text === 'string') &&
-      Number.isSafeInteger(tap.time) &&
-      (tap.time as number) >= 0
-    if (!shaped) return `${HANDSHAKE}'s taps are each a message as the standard signs one: { from, to, time, body, sig }, and host if wanted; from, to, sig and host as text, time whole milliseconds since 1970`
+    if (!isMessage(tap)) return `${HANDSHAKE}'s taps are each ${MESSAGE_TAKES}`
     if (!equal(tap.body, TAP_BODY)) return `${HANDSHAKE}'s taps each hold the body { "handshake": true }, and nothing else`
   }
   const [a, b] = value as [Tap, Tap]
   if (a.from === a.to || a.from !== b.to || a.to !== b.from) return `${HANDSHAKE}'s taps go one each way between two profiles: each one's from is the other's to`
   if (a.to !== subject && b.to !== subject) return `${HANDSHAKE}'s taps are one to the subject and one from it`
   if (Math.abs(a.time - b.time) > DAY_MS) return `${HANDSHAKE}'s taps are dated within one day of each other`
+  return null
+}
+
+/**
+ * Why `message` is no connect message, or null when it is one, as far as needs no signature: a message as
+ * the standard signs one, by its sender's own main key, from one profile to another; its body
+ * CONNECT_BODY, and if wanted a name, one line of at most 60 characters, and a proof, an object made from
+ * the sender's People profile for the receiver, by its label, profile and to. Whether the signature holds,
+ * whether both profiles are People, and the proof itself, by the standard's checkFacts and by what its
+ * verifier says of its facts, are each app's.
+ */
+export function checkConnect(message: unknown): string | null {
+  if (isObject(message) && has(message, 'key')) return "a connect message names no access key: it is signed by its sender's own main key"
+  if (!isMessage(message)) return `a connect message is ${MESSAGE_TAKES}`
+  if (message.from === message.to) return 'a connect message goes from one profile to another'
+  const { body } = message
+  if (!isObject(body) || body.connect !== true || !only(body, CONNECT_KEYS)) return 'a connect message\'s body holds "connect": true, and if wanted name and proof, and nothing else'
+  if (has(body, 'name') && (typeof body.name !== 'string' || !LINE.fits.test(body.name))) return `name takes ${LINE.takes}`
+  if (!has(body, 'proof')) return null
+  const { proof } = body
+  if (!isObject(proof)) return 'proof takes a facts proof, as the standard writes one in JSON'
+  if (proof.label !== PEOPLE || proof.profile !== message.from) return "proof is shown from the sender's People profile: its label is people, and its profile the message's from"
+  if (proof.to !== message.to) return "proof is made for the receiver: its to is the message's to"
   return null
 }
 
