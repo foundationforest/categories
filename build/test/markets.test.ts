@@ -11,9 +11,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { loadMarkets as loadGiven, previewOf as previewGiven, type Files } from '../src/browser.ts'
+import { checkConnect as checkConnectGiven, loadMarkets as loadGiven, previewOf as previewGiven, type Files } from '../src/browser.ts'
 import { labelOf as labelGiven, valuesOf as valuesGiven } from '../src/browser.ts'
-import { HANDSHAKE, PEOPLE, SHARED, TAP_BODY, labelOf, loadMarkets, nameWords, previewOf, valuesOf, type Asked, type Directory, type Field, type Market, type Markets, type Named } from '../src/index.ts'
+import { CONNECT_BODY, HANDSHAKE, PEOPLE, SHARED, TAP_BODY, checkConnect, labelOf, loadMarkets, nameWords, previewOf, valuesOf, type Asked, type Directory, type Field, type Market, type Markets, type Named } from '../src/index.ts'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 const json = (path: string) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'))
@@ -366,6 +366,58 @@ test('a review or a report may carry a handshake: two taps, one each way between
   // No form asks for one: the app attaches it.
   assert.ok(!ask(K, 'client', 'review', 'knitter').some((f) => f.name === HANDSHAKE))
   assert.ok(!ask(K, 'client', 'report').some((f) => f.name === HANDSHAKE))
+})
+
+test('a connect message: one message by its sender\'s main key, its body connect, and if wanted a name and a proof made from the sender\'s People for the receiver', () => {
+  assert.equal(checkConnectGiven, checkConnect)
+  assert.deepEqual(CONNECT_BODY, { connect: true })
+  const [sender, receiver] = [subject, 'Hx3hWq9kVwqTdP1aYbJ6S2mC7nR8eF4gL5uZ2vX9tKcA']
+  const t = 1764590400000
+  // A facts proof as the standard writes one in JSON, made from the sender's People profile for the receiver.
+  const proof = {
+    verifier: 'Ck2LpQ8wZr5TvN1yHs7Bd3Fm9Gx4Jc6Ka2Wq5Ue8Rt1Y',
+    verifierName: 'Example verifier',
+    label: PEOPLE,
+    profile: sender,
+    time: t,
+    to: receiver,
+    shown: [{ name: 'given name', value: 'Ana' }],
+    match: '1234567890',
+    proof: 'A'.repeat(342),
+  }
+  const message = (body: unknown, more: object = {}) => ({ from: sender, to: receiver, time: t, body, sig: 'A'.repeat(86), ...more })
+  assert.equal(checkConnect(message(CONNECT_BODY)), null)
+  assert.equal(checkConnect(message({ ...CONNECT_BODY, name: 'Ana' })), null)
+  assert.equal(checkConnect(message({ ...CONNECT_BODY, proof })), null)
+  assert.equal(checkConnect(message({ ...CONNECT_BODY, name: 'Ana María', proof }, { host: 'https://host.example' })), null)
+  // Sent later, the same: either side may send again.
+  assert.equal(checkConnect(message({ ...CONNECT_BODY, proof: { ...proof, time: t + 86_400_000 } }, { time: t + 86_400_000 })), null)
+  // The message: a message as the standard signs one, by its sender's own main key, from one profile to another.
+  assert.equal(checkConnect(message(CONNECT_BODY, { key: sender })), "a connect message names no access key: it is signed by its sender's own main key")
+  const shape = 'a connect message is a message as the standard signs one: { from, to, time, body, sig }, and host if wanted; from, to, sig and host as text, time whole milliseconds since 1970'
+  for (const wrong of [{ files: [] }, { time: String(t) }, { time: -1 }, { time: 1.5 }, { sig: 1 }, { host: null }, { from: null }, { text: 'Hi' }]) {
+    assert.equal(checkConnect(message(CONNECT_BODY, wrong)), shape)
+  }
+  const { sig: _sig, ...unsigned } = message(CONNECT_BODY)
+  for (const wrong of [unsigned, null, 'connect', [message(CONNECT_BODY)]]) assert.equal(checkConnect(wrong), shape)
+  assert.equal(checkConnect(message(CONNECT_BODY, { to: sender })), 'a connect message goes from one profile to another')
+  // The body: connect, and if wanted name and proof, nothing else. A tap is no connect message.
+  const body = 'a connect message\'s body holds "connect": true, and if wanted name and proof, and nothing else'
+  for (const wrong of [{}, { connect: 'yes' }, { name: 'Ana' }, { ...CONNECT_BODY, text: 'Hi' }, TAP_BODY, { ...TAP_BODY, ...CONNECT_BODY }, [CONNECT_BODY], null, undefined]) {
+    assert.equal(checkConnect(message(wrong)), body)
+  }
+  // The name: what the sender asks to be called, one line of at most 60 characters, as a title.
+  const name = 'name takes one line of at most 60 characters'
+  assert.equal(checkConnect(message({ ...CONNECT_BODY, name: '名'.repeat(60) })), null)
+  for (const wrong of ['', '   ', 'Ana\nMaría', 'a'.repeat(61), ['Ana'], 1, null]) assert.equal(checkConnect(message({ ...CONNECT_BODY, name: wrong })), name)
+  // The proof: an object, from the sender's People profile, for the receiver. The rest of it is the standard's to read and check.
+  for (const wrong of ['proof', [proof], null]) assert.equal(checkConnect(message({ ...CONNECT_BODY, proof: wrong })), 'proof takes a facts proof, as the standard writes one in JSON')
+  const from = "proof is shown from the sender's People profile: its label is people, and its profile the message's from"
+  for (const wrong of [{ label: 'knitting/knitter' }, { label: undefined }, { profile: receiver }]) assert.equal(checkConnect(message({ ...CONNECT_BODY, proof: { ...proof, ...wrong } })), from)
+  for (const wrong of [{ to: sender }, { to: undefined }]) assert.equal(checkConnect(message({ ...CONNECT_BODY, proof: { ...proof, ...wrong } })), "proof is made for the receiver: its to is the message's to")
+  // A connect message is never an entry, and what one calls the other never goes in a connection, which holds its subject alone.
+  assert.equal(mine('connection', { subject, name: 'Ana' }), 'a connection in People has no field name')
+  assert.deepEqual(askMine('connection').map((f) => f.name), ['subject'])
 })
 
 // Question 2: do these two answers match?

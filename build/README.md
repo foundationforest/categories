@@ -154,8 +154,7 @@ connector's next change.
 
 `checkEntry` refuses each elsewhere, and a listing in People. The subject of a connection or a vouch
 is a People profile too, but an entry cannot show its subject's label, so that is each index's check.
-So is whether a connection counts: only when both people hold one about each other, and either
-removes theirs at any time.
+So is whether a connection counts: only when both people hold one about each other.
 
 Each must hold `subject`, the address of the profile it is about. `listing` is the deal's listing,
 `<profile address>/listing/<id>`. `score` is a number from `"1"` to `"10"`, at most one decimal.
@@ -189,6 +188,41 @@ says what a handshake is, never that one is required. `ask` never lists it: the 
 A deal is private until one side writes a review or a report; then its handshake is public: who
 dealt with whom, and when each tapped. Each tap's date is its sender's own word.
 
+## Connect messages
+
+Two people connect as two profiles shake hands: each sends the other one connect message, and once
+both have, each app writes its own `connection`. Until then nothing is public, and a connection
+still counts by the two entries alone. Removing one is each side's own, at any time.
+
+A connect message is one message as the standard signs one, from one People profile to another, by
+its sender's own main key, as a tap is. Its body is the package's `CONNECT_BODY`,
+`{ "connect": true }`, and if wanted:
+
+- `name`: what the sender asks to be called, one line of at most 60 characters. A typed name is only
+  the sender's word.
+- `proof`: a [facts proof](https://github.com/foundationforest/standard/blob/main/proofs/README.md#the-facts-proof)
+  in the standard's JSON, from the sender's People profile (`label` `people`, `profile` the sender)
+  for the receiver (`to` its address), showing their name from a stamp. Only a stamp that holds a
+  name can show one: with our verifier, the ID check's. A proof names its reader, and that reader
+  can show it to others.
+
+```json
+{ "from": "<sender>", "to": "<receiver>", "time": 1764590400000, "body": { "connect": true, "name": "Ana" }, "sig": "<base64url>" }
+```
+
+Either side sends first, and either may send again later: someone who gets an ID check after
+connecting sends their proof then. Unlike a tap, a connect message is never published: it stays
+between the two, and what each calls the other stays locked in their own folder, since a connection
+holds its subject alone.
+
+`checkConnect` checks the message's keys as `checkEntry` checks a tap's, that it goes from one
+profile to another, its body, its name, and a proof's `label`, `profile` and `to`: one from another
+profile would tie that profile to the sender's People, and one made for another reader fails the
+receiver's check. It checks no signature, and cannot tell a People profile by its address. The proof
+itself, read and checked with the standard's `factsProofFromJson` and `checkFacts`, is each app's:
+its verifier, that it was made for the reader, how old it may be, and which of its facts is a name,
+by what the verifier says of its facts.
+
 ## Status
 
 A market starts as beta, and may change in any way. Once live, it never goes back, and only grows:
@@ -203,7 +237,7 @@ market that must break becomes a new market, with a new name.
 code from strings.
 
 ```ts
-import { PEOPLE, labelOf, loadMarkets, valuesOf } from '@foundationforest/markets'
+import { CONNECT_BODY, PEOPLE, checkConnect, labelOf, loadMarkets, valuesOf } from '@foundationforest/markets'
 
 const markets = loadMarkets() // the checkout it sits in, or loadMarkets(dir)
 markets.checkEntry('knitting', 'client', 'listing', body) // null, or why it does not fit
@@ -215,6 +249,7 @@ markets.read(field, value, { full: true }) // "Saturday, December 5 · 10:00 to 
 markets.ask('knitting', 'client') // the fields to ask, in order; ask(PEOPLE, 'connection') too
 valuesOf(field, markets.lists) // a choice's values
 labelOf(field, 'es', markets.lists) // "Spanish"
+checkConnect({ from, to, time, body: { ...CONNECT_BODY, name: 'Ana' }, sig }) // null, or why it is no connect message
 ```
 
 `match` takes a field with its name, as `ask` gives it, since spots is known by name; without one,

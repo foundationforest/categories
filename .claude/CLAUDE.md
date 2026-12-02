@@ -4,8 +4,8 @@ here; the standard (`foundationforest/standard`) holds no content fields. Read `
 
 ## Words
 
-Use these words: market, role, label, People, listing, review, report, connection, handshake, tap,
-vouch, field, piece, rule, suggestion; and entry, file, index, directory where needed.
+Use these words: market, role, label, People, listing, review, report, connection, connect message,
+handshake, tap, vouch, field, piece, rule, suggestion; and entry, file, index, directory where needed.
 
 - piece: one of the eight questions any listing can answer (text, choice, number, price, place,
   date, photo, link). A field is one piece with a name.
@@ -20,6 +20,8 @@ vouch, field, piece, rule, suggestion; and entry, file, index, directory where n
   only there, a report in any profile. Connections replace vouches.
 - handshake: two taps a review or a report may carry, one each way between the writer and the
   subject; a tap is one signed message that says only it is a handshake.
+- connect message: the one signed message each of two people sends the other to connect, with a
+  name and a proof if wanted; once both have, each app writes its own connection. Never published.
 - feedback: what people say about a profile, its reviews, vouches and reports. A word for docs and
   apps, never a kind.
 - family: markets whose names start with the same word, such as `home-repair` and `home-cleaning`.
