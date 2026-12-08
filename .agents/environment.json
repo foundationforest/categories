@@ -1,0 +1,3 @@
+{
+  "install": "cd build && npm ci --no-audit --no-fund && npm run build"
+}
