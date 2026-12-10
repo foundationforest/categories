@@ -10,16 +10,16 @@
   ],
   "listing": {
     "description": {
-      "piece": "text",
+      "type": "text",
       "ask": { "label": "Description", "long": true, "question": "What should a partner know before writing to you?", "hint": "Such as what you like to talk about, and how often." }
     },
     "learns": {
-      "piece": "choice",
+      "type": "choice",
       "values": "languages",
       "ask": { "label": "Learning", "question": "Which language do you want to practise?", "hint": "One per listing: another language is another listing." }
     },
     "level": {
-      "piece": "choice",
+      "type": "choice",
       "values": ["a1", "a2", "b1", "b2", "c1", "c2"],
       "ask": {
         "label": "Level",
@@ -28,14 +28,14 @@
       }
     },
     "languages": {
-      "piece": "choice",
+      "type": "choice",
       "values": "languages",
       "several": true,
       "ask": { "label": "Languages", "question": "Which languages do you speak?", "hint": "Well enough to help someone practise; not the one you are learning." }
     },
-    "mode": { "piece": "choice", "values": ["in-person", "online"], "several": true, "ask": { "label": "Where", "question": "Online or in person?" } },
+    "mode": { "type": "choice", "values": ["in-person", "online"], "several": true, "ask": { "label": "Where", "question": "Online or in person?" } },
     "area": {
-      "piece": "place",
+      "type": "place",
       "when": { "mode": ["in-person"] },
       "ask": { "label": "Area", "question": "Where can you meet?", "hint": "Your neighbourhood and town, not your address.", "start": { "radiusKm": 5 } }
     }

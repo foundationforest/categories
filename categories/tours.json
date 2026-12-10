@@ -11,7 +11,7 @@
   ],
   "listing": {
     "description": {
-      "piece": "text",
+      "type": "text",
       "ask": {
         "label": "Description",
         "long": true,
@@ -19,19 +19,19 @@
       }
     },
     "kind": {
-      "piece": "choice",
+      "type": "choice",
       "values": ["food", "walking", "history", "nature", "art"],
       "several": true,
       "ask": { "label": "Kind", "as": { "guide": { "question": "What kinds of tours do you give?" }, "guest": { "question": "What kind of tour?" } } }
     },
     "group": {
-      "piece": "choice",
+      "type": "choice",
       "values": ["shared", "private"],
       "several": true,
       "ask": { "label": "Group", "as": { "guide": { "question": "Do you give shared or private tours?" }, "guest": { "question": "Shared or private?" } } }
     },
     "area": {
-      "piece": "place",
+      "type": "place",
       "ask": {
         "label": "Area",
         "as": {
@@ -41,7 +41,7 @@
       }
     },
     "days": {
-      "piece": "date",
+      "type": "date",
       "several": true,
       "ask": {
         "label": "When",
@@ -49,13 +49,13 @@
       }
     },
     "languages": {
-      "piece": "choice",
+      "type": "choice",
       "values": "languages",
       "several": true,
       "ask": { "label": "Languages", "question": "Which languages do you speak?", "as": { "guide": { "question": "Which languages are your tours in?" } } }
     },
     "price": {
-      "piece": "price",
+      "type": "price",
       "ask": {
         "label": "Price",
         "as": {
@@ -64,9 +64,9 @@
         }
       }
     },
-    "photos": { "piece": "photo", "several": true, "roles": ["guide"], "ask": { "label": "Photos", "question": "Any photos from your tours?" } },
+    "photos": { "type": "photo", "several": true, "roles": ["guide"], "ask": { "label": "Photos", "question": "Any photos from your tours?" } },
     "spots": {
-      "piece": "number",
+      "type": "number",
       "ask": { "label": "Group size", "as": { "guide": { "question": "How many people can join?", "hint": "Your limit, such as 12." }, "guest": { "question": "How many of you are coming?" } } }
     }
   },

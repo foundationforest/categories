@@ -1,22 +1,22 @@
-# Pieces
+# Format
 
-The standard for what entries hold in every Forest market, and in People.
+The standard for what entries hold in every Forest category, and in People.
 
 ## The rule
 
-- A market holds the stored form: one way to write each thing.
+- A category holds the stored form: one way to write each thing.
 - Anything that can be worked out from it is a view, and belongs to the program that shows it.
 - A view must be an exact conversion. Where it is not, store what the person said.
 
 The test for anything an entry holds: would two apps need to agree on it to read each other's
-listings? If not, it stays out. A market file also holds its own words, how to ask, its summary, its
-icon and which fields come first, since no app knows a market by name.
+listings? If not, it stays out. A category file also holds its own words, how to ask, its summary,
+its icon and which fields come first, since no app knows a category by name.
 
-A **rule** is checked, by [`check.sh`](check.sh) on a market file or by `checkEntry` on an entry,
+A **rule** is checked, by [`check.sh`](check.sh) on a category file or by `checkEntry` on an entry,
 which refuses one that breaks it. A **suggestion**, under a field's `ask`, says how to ask: any
-program may ignore it, and it may change at any time, even in a live market.
+program may ignore it, and it may change at any time, even in a live category.
 
-## The pieces
+## The types
 
 An entry is a JSON object of answers, by field name, any of which may be left out. A field takes one
 answer, or with `several` a list of one or more, each different. Answers in two fields never pair
@@ -30,8 +30,8 @@ answer checks for that itself.
 **text**: the person's own words, never matched.
 
 **choice**: one value from the field's `values`: its own list, or a shared list in
-[`lists.json`](lists.json) by name, such as `languages` or `countries`, which only grows. Two choices
-match when the same.
+[`lists.json`](../lists.json) by name, such as `languages` or `countries`, which only grows. Two
+choices match when the same.
 
 **number**: `"10"`, or a range, both ends included: `{ "from": "9", "to": "11" }`; an end left out
 is no limit. A measure names its `unit`: `minutes`, `hours`, `days`, `years`, `centimetres` or
@@ -75,15 +75,15 @@ where the deal is.
 
 A listing's **spots** is how many places an offer has, or how many people a request is for: one
 whole number, `"0"` when full. Spots match when the offer's are at least the request's. Capacity has
-one home, whatever the market, so a booking, once there is one, counts down one field.
+one home, whatever the category, so a booking, once there is one, counts down one field.
 
 **photo**: one of the entry's files, by the SHA-256 of its bytes in lowercase hex, listed in `files`
 as [the standard names a file](https://github.com/foundationforest/standard/blob/main/folders/README.md#files).
 **link**: a web address starting `https://` or `http://`. Neither is matched.
 
-## The market file
+## The category file
 
-`markets/<name>.json` holds these keys and no others:
+`categories/<name>.json` holds these keys and no others:
 
 | Key | Holds |
 |---|---|
@@ -91,8 +91,8 @@ as [the standard names a file](https://github.com/foundationforest/standard/blob
 | `summary` | What the dealing is: one line, at most 80 characters. |
 | `description` | Optional: more, in one line. |
 | `status` | `beta` or `live`. |
-| `icon` | Optional: an icon in [`icons.json`](icons.json), no other market's. |
-| `number` | A whole number from 1, no other market's. |
+| `icon` | Optional: an icon in [`icons.json`](icons.json), no other category's. |
+| `number` | A whole number from 1, no other category's. |
 | `roles` | Each `{ "role", "listings" }`: a word spelled as a name is, and `offers` or `requests`. |
 | `listing` | A listing's fields, by name. `description` is one text, `price` one price, `spots` one number with no unit. |
 | `preview` | Optional: the listing fields that matter first, after `title` and `description`, which `ask` gives first. |
@@ -100,11 +100,11 @@ as [the standard names a file](https://github.com/foundationforest/standard/blob
 
 A field's name is a lowercase letter, then letters and digits, at most 64, never `files`, `title`,
 `contact`, or in a review `subject`, `listing`, `score`, `text` or `handshake`. The shortest field is
-`{ "piece": "text" }`.
+`{ "type": "text" }`.
 
 A field's **rules**:
 
-- `piece`: one of the eight.
+- `type`: one of the eight.
 - `several`: `true` for a list of answers, or the roles that answer with one, such as `["buyer"]`. A
   buyer may take several sizes, but a coat has one, and a seller who ticked them all would match
   every buyer. Never on a price: another price is another listing.
@@ -129,22 +129,22 @@ Its **suggestions**, under `ask`, are checked only for being well formed:
 
 ## Profiles and labels
 
-Each profile has a label: `<market>/<role>`, or `people` for People, a person's one profile in no
-market, where they connect with people they know: trust is about a person, not a role, so it lives
-here. One word with no slash, `people` is never a market's label.
-[`directory.json`](../directory.json) holds its name and words, beside the markets.
+Each profile has a label: `<category>/<role>`, or `people` for People, a person's one profile in no
+category, where they connect with people they know: trust is about a person, not a role, so it lives
+here. One word with no slash, `people` is never a category's label.
+[`directory.json`](../directory.json) holds its name and words, beside the categories.
 
 [`labels.json`](../labels.json) lists every label there has ever been: `people`, then each
-`<market>/<role>`, in the order added. It is for adding up what was said of a person across all their
-profiles, so it only grows, keeping a renamed or removed market's labels: one left out would leave a
-reported profile out. `check.sh` writes it, main's labels and then each new here, and fails when one
-on main is gone.
+`<category>/<role>`, in the order added. It is for adding up what was said of a person across all
+their profiles, so it only grows, keeping a renamed or removed category's labels: one left out would
+leave a reported profile out. `check.sh` writes it, main's labels and then each new here, and fails when
+one on main is gone.
 
 ## Reviews, reports, connections and vouches
 
 | Kind | At | In | Says | Fields |
 |---|---|---|---|---|
-| review | `review/<id>` | a market profile | how a deal with the profile went | `subject`, `listing`, `score`, `text`, and the market's `review` fields |
+| review | `review/<id>` | a category profile | how a deal with the profile went | `subject`, `listing`, `score`, `text`, and the category's `review` fields |
 | report | `report/<id>` | any profile | "This profile is fake or a scam." | `subject`, `text` |
 | connection | `connection/<id>` | People | "We know each other." | `subject` |
 | vouch | `vouch/<id>` | People | "I know this profile is real and honest." | `subject`, `text` |
@@ -163,7 +163,7 @@ Every listing may hold `title` and `contact`, as text. A title says what the lis
 words: one line of at most 60 characters, so a card, a message or a search result shows it whole.
 Where a listing has none, a reader shows the start of its description instead. A contact is how to
 reach the writer outside Forest: it is public, and the same contact on two profiles links them. No
-market lists these.
+category lists these.
 
 ## Handshakes
 
@@ -225,30 +225,31 @@ by what the verifier says of its facts.
 
 ## Status
 
-A market starts as beta, and may change in any way. Once live, it never goes back, and only grows:
+A category starts as beta, and may change in any way. Once live, it never goes back, and only grows:
 what was posted in it keeps fitting, and every profile stays what it is. `check.sh` fails on any
-change to a market file against main that breaks this; nothing yet checks the pieces. A live
-market that must break becomes a new market, with a new name.
+change to a category file against main that breaks this; nothing yet holds the eight types' own
+rules, which live in the package's code, to only growing. A live category that must break becomes a
+new category, with a new name.
 
 ## From a program
 
-`build/` is a private npm package, `@foundationforest/markets`. Link it from a markets checkout
-(`"file:../markets/build"`) after `npm ci && npm run build` there. It imports nothing and makes no
-code from strings.
+`format/` is a private npm package, `@foundationforest/categories`. Link it from a categories
+checkout (`"file:../categories/format"`) after `npm ci && npm run build` there. It imports nothing
+and makes no code from strings.
 
 ```ts
-import { CONNECT_BODY, PEOPLE, checkConnect, labelOf, loadMarkets, valuesOf } from '@foundationforest/markets'
+import { CONNECT_BODY, PEOPLE, checkConnect, labelOf, loadCategories, valuesOf } from '@foundationforest/categories'
 
-const markets = loadMarkets() // the checkout it sits in, or loadMarkets(dir)
-markets.checkEntry('knitting', 'client', 'listing', body) // null, or why it does not fit
-markets.checkEntry(PEOPLE, 'connection', body) // People, which has no role
-markets.labels // labels.json: every label there has ever been
-markets.match(field, a, b) // a is the offer's
-markets.read(field, value) // "Sat, Dec 5 at 10:00"
-markets.read(field, value, { full: true }) // "Saturday, December 5 · 10:00 to 13:00"
-markets.ask('knitting', 'client') // the fields to ask, in order; ask(PEOPLE, 'connection') too
-valuesOf(field, markets.lists) // a choice's values
-labelOf(field, 'es', markets.lists) // "Spanish"
+const categories = loadCategories() // the checkout it sits in, or loadCategories(dir)
+categories.checkEntry('knitting', 'client', 'listing', body) // null, or why it does not fit
+categories.checkEntry(PEOPLE, 'connection', body) // People, which has no role
+categories.labels // labels.json: every label there has ever been
+categories.match(field, a, b) // a is the offer's
+categories.read(field, value) // "Sat, Dec 5 at 10:00"
+categories.read(field, value, { full: true }) // "Saturday, December 5 · 10:00 to 13:00"
+categories.ask('knitting', 'client') // the fields to ask, in order; ask(PEOPLE, 'connection') too
+valuesOf(field, categories.lists) // a choice's values
+labelOf(field, 'es', categories.lists) // "Spanish"
 checkConnect({ from, to, time, body: { ...CONNECT_BODY, name: 'Ana' }, sig }) // null, or why it is no connect message
 ```
 
@@ -257,5 +258,5 @@ it throws. `read` is a helper in English, not part of the standard: a program ma
 own way. It gives a line, or with `full` the whole listing, and reads a price from `ask` as "each"
 where it is for one spot; skipping dates that have passed is the reader's. For a review,
 `checkEntry` and `ask` take the role reviewed last. `match` and `read` take `{ today }`. A web page
-imports `@foundationforest/markets/browser` and passes the files:
-`loadMarkets({ directory, labels, lists, markets })`.
+imports `@foundationforest/categories/browser` and passes the files:
+`loadCategories({ directory, labels, lists, categories })`.

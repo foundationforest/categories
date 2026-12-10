@@ -1,7 +1,7 @@
-// The package on the test market, knitting.json, which holds every piece and every key a field may
+// The package on the test category, knitting.json, which holds every type and every key a field may
 // hold: the four answers, checkEntry, match, read and ask, and the rest the package exports. The test
-// market is read from a checkout of its own, with this checkout's build/lists.json, so these tests hold
-// whatever markets/ holds. Every call runs on both entries, which must answer the same, and the last
+// category is read from a checkout of its own, with this checkout's lists.json, so these tests hold
+// whatever categories/ holds. Every call runs on both entries, which must answer the same, and the last
 // test asks each again with code from strings disallowed.
 
 import assert from 'node:assert/strict'
@@ -11,46 +11,46 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { checkConnect as checkConnectGiven, loadMarkets as loadGiven, previewOf as previewGiven, type Files } from '../src/browser.ts'
+import { checkConnect as checkConnectGiven, loadCategories as loadGiven, previewOf as previewGiven, type Files } from '../src/browser.ts'
 import { labelOf as labelGiven, valuesOf as valuesGiven } from '../src/browser.ts'
-import { CONNECT_BODY, HANDSHAKE, PEOPLE, SHARED, TAP_BODY, checkConnect, labelOf, loadMarkets, nameWords, previewOf, valuesOf, type Asked, type Directory, type Field, type Market, type Markets, type Named } from '../src/index.ts'
+import { CONNECT_BODY, HANDSHAKE, PEOPLE, SHARED, TAP_BODY, checkConnect, labelOf, loadCategories, nameWords, previewOf, valuesOf, type Asked, type Categories, type Category, type Directory, type Field, type Named } from '../src/index.ts'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 const json = (path: string) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'))
-const knitting: Market = JSON.parse(readFileSync(new URL('knitting.json', import.meta.url), 'utf8'))
-const lists = json('build/lists.json')
+const knitting: Category = JSON.parse(readFileSync(new URL('knitting.json', import.meta.url), 'utf8'))
+const lists = json('lists.json')
 
-/** The test market's files, with this checkout's People, and a checkout of them alone, for the Node entry to read. */
+/** The test category's files, with this checkout's People, and a checkout of them alone, for the Node entry to read. */
 const directory: Directory = {
   people: json('directory.json').people,
-  markets: [{ name: knitting.name, summary: knitting.summary, description: knitting.description, status: knitting.status, icon: knitting.icon, number: knitting.number, roles: knitting.roles }],
+  categories: [{ name: knitting.name, summary: knitting.summary, description: knitting.description, status: knitting.status, icon: knitting.icon, number: knitting.number, roles: knitting.roles }],
 }
 const labels = [PEOPLE, 'knitting/knitter', 'knitting/client']
-const files: Files = { directory, labels, lists, markets: [knitting] }
-const checkout = mkdtempSync(join(tmpdir(), 'markets-'))
+const files: Files = { directory, labels, lists, categories: [knitting] }
+const checkout = mkdtempSync(join(tmpdir(), 'categories-'))
 after(() => rmSync(checkout, { recursive: true, force: true }))
-for (const path of ['build', 'markets']) mkdirSync(join(checkout, path))
-writeFileSync(join(checkout, 'build/lists.json'), JSON.stringify(lists))
+mkdirSync(join(checkout, 'categories'))
+writeFileSync(join(checkout, 'lists.json'), JSON.stringify(lists))
 writeFileSync(join(checkout, 'directory.json'), JSON.stringify(directory))
 writeFileSync(join(checkout, 'labels.json'), JSON.stringify(labels))
-writeFileSync(join(checkout, 'markets/knitting.json'), JSON.stringify(knitting))
-const markets = loadMarkets(checkout)
+writeFileSync(join(checkout, 'categories/knitting.json'), JSON.stringify(knitting))
+const categories = loadCategories(checkout)
 const browser = loadGiven(files)
 
 /** Every call the tests make on both entries, for the last test to make again with code from strings disallowed. */
-const calls: [keyof Pick<Markets, 'checkEntry' | 'ask' | 'match' | 'read'>, ...unknown[]][] = []
+const calls: [keyof Pick<Categories, 'checkEntry' | 'ask' | 'match' | 'read'>, ...unknown[]][] = []
 /** A call on the Node entry and the browser entry, which must answer the same. */
-const both = <M extends 'checkEntry' | 'ask' | 'match' | 'read'>(method: M, ...args: Parameters<Markets[M]>): ReturnType<Markets[M]> => {
-  const call = (m: Markets) => (m[method] as (...a: unknown[]) => ReturnType<Markets[M]>)(...args)
-  const answer = call(markets)
+const both = <M extends 'checkEntry' | 'ask' | 'match' | 'read'>(method: M, ...args: Parameters<Categories[M]>): ReturnType<Categories[M]> => {
+  const call = (m: Categories) => (m[method] as (...a: unknown[]) => ReturnType<Categories[M]>)(...args)
+  const answer = call(categories)
   assert.deepEqual(call(browser), answer, `${method} ${JSON.stringify(args)}: the entries answer differently`)
   // JSON turns undefined into null: a call with an argument left out is not made again.
   if (!args.includes(undefined)) calls.push([method, ...args])
   return answer
 }
-const check = (...args: Parameters<Markets['checkEntry']>) => both('checkEntry', ...args)
-const ask = (...args: Parameters<Markets['ask']>) => both('ask', ...args)
-// People's form, named alone: Parameters reads only the last overload, the market's.
+const check = (...args: Parameters<Categories['checkEntry']>) => both('checkEntry', ...args)
+const ask = (...args: Parameters<Categories['ask']>) => both('ask', ...args)
+// People's form, named alone: Parameters reads only the last overload, the category's.
 const mine = (kind: string, body: unknown) => (both as (...args: unknown[]) => string | null)('checkEntry', PEOPLE, kind, body)
 const askMine = (kind: string) => (both as (...args: unknown[]) => Asked[])('ask', PEOPLE, kind)
 const today = { today: '2026-11-17' }
@@ -66,32 +66,32 @@ const inPerson = { handover: ['in-person'] }
 const kids = { wearer: ['children'] }
 const listing = (role: string, body: object) => check(K, role, 'listing', body)
 
-test('the package reads a checkout: this one, by default or named, and the test market', () => {
-  const here = loadMarkets()
+test('the package reads a checkout: this one, by default or named, and the test category', () => {
+  const here = loadCategories()
   assert.deepEqual(here.directory, json('directory.json'))
   assert.equal(here.directory.people.name, PEOPLE)
   assert.deepEqual(here.labels, json('labels.json'))
-  assert.deepEqual(markets.labels, labels)
+  assert.deepEqual(categories.labels, labels)
   assert.deepEqual(here.lists, lists)
-  for (const { name } of here.directory.markets) assert.deepEqual(here.market(name), json(`markets/${name}.json`))
-  assert.deepEqual(loadMarkets(ROOT).directory, here.directory)
-  assert.deepEqual(markets.directory, directory)
-  assert.deepEqual(markets.market(K), knitting)
-  assert.equal(markets.market('weaving'), undefined)
+  for (const { name } of here.directory.categories) assert.deepEqual(here.category(name), json(`categories/${name}.json`))
+  assert.deepEqual(loadCategories(ROOT).directory, here.directory)
+  assert.deepEqual(categories.directory, directory)
+  assert.deepEqual(categories.category(K), knitting)
+  assert.equal(categories.category('weaving'), undefined)
 })
 
-test('the browser entry holds the same files, and needs each market the directory lists', () => {
-  assert.deepEqual(browser.directory, markets.directory)
-  assert.deepEqual(browser.labels, markets.labels)
-  assert.deepEqual(browser.market(K), markets.market(K))
-  assert.throws(() => loadGiven({ ...files, markets: [] }), { message: 'the directory lists knitting, but no markets/knitting.json was given' })
+test('the browser entry holds the same files, and needs each category the directory lists', () => {
+  assert.deepEqual(browser.directory, categories.directory)
+  assert.deepEqual(browser.labels, categories.labels)
+  assert.deepEqual(browser.category(K), categories.category(K))
+  assert.throws(() => loadGiven({ ...files, categories: [] }), { message: 'the directory lists knitting, but no categories/knitting.json was given' })
   assert.equal(previewGiven, previewOf)
 })
 
 // Question 1: does this entry fit?
 
-test('the market, the role, the kind and the body are named before any field', () => {
-  assert.equal(check('weaving', 'weaver', 'listing', {}), 'weaving is not a market in the directory')
+test('the category, the role, the kind and the body are named before any field', () => {
+  assert.equal(check('weaving', 'weaver', 'listing', {}), 'weaving is not a category in the directory')
   assert.equal(check(K, 'seller', 'listing', {}), 'seller is not a role in knitting: its roles are knitter, client')
   assert.equal(check(K, 'knitter', 'offer', {}), 'offer is not a kind of entry: the kinds are listing, review, vouch, report and connection')
   assert.equal(check(K, 'knitter', 'review', { subject }, 'seller'), 'seller is not a role in knitting: its roles are knitter, client')
@@ -99,7 +99,7 @@ test('the market, the role, the kind and the body are named before any field', (
   assert.equal(check(K, 'knitter', 'listing', ['hat']), 'a listing is an object of its fields')
 })
 
-test('a listing may leave out any field, and holds only its market\'s, title and contact', () => {
+test('a listing may leave out any field, and holds only its category\'s, title and contact', () => {
   assert.equal(listing('knitter', {}), null)
   assert.equal(listing('knitter', { description: 'Hats', colour: 'red' }), 'a listing in knitting has no field colour')
   assert.equal(listing('knitter', { constructor: 'x' }), 'a listing in knitting has no field constructor')
@@ -229,8 +229,8 @@ test('several may name roles: a list of answers from those, one answer from the 
   assert.equal(size('client').several, undefined)
   assert.equal(size('client').takes, 'one of xs, s, m, l, xl')
   // In a review, the role is the one reviewed; with none given, the field takes one answer or a list.
-  const again = { piece: 'choice' as const, values: ['yes', 'no'], several: ['knitter'] }
-  const reviewed = loadGiven({ ...files, markets: [{ ...knitting, review: { ...knitting.review, again } }] })
+  const again = { type: 'choice' as const, values: ['yes', 'no'], several: ['knitter'] }
+  const reviewed = loadGiven({ ...files, categories: [{ ...knitting, review: { ...knitting.review, again } }] })
   assert.equal(reviewed.checkEntry(K, 'client', 'review', { subject, again: ['yes'] }, 'knitter'), null)
   assert.equal(reviewed.checkEntry(K, 'client', 'review', { subject, again: 'yes' }, 'knitter'), 'again takes a list of one or more, each different, each one of yes, no')
   assert.equal(reviewed.checkEntry(K, 'knitter', 'review', { subject, again: 'yes' }, 'client'), null)
@@ -272,7 +272,7 @@ test('a field with when is held only where the fields it names hold one of its v
   assert.equal(listing('knitter', { handover: ['shipped', 'in-person'], area: madrid }), null)
 })
 
-test('a review holds the fields every review holds, and its market adds others, kept to the role reviewed', () => {
+test('a review holds the fields every review holds, and its category adds others, kept to the role reviewed', () => {
   const address = `${subject}/listing/jumper`
   assert.equal(check(K, 'client', 'review', { subject, score: '8.5', text: 'Warm and well made.', listing: address, onTime: 'no', daysLate: '3' }, 'knitter'), null)
   for (const score of ['1', '10', '10.0', '9.5']) assert.equal(check(K, 'client', 'review', { subject, score }), null)
@@ -304,24 +304,24 @@ test('People holds connections, vouches and reports, and nothing else; a connect
   assert.equal(mine('connection', { subject: [subject] }), 'subject takes text')
   assert.equal(check(K, 'client', 'report', { subject, text: 'The jumper was never sent.' }), null)
   for (const kind of ['vouch', 'connection']) {
-    const there = `a ${kind} fits only in People: trust is about a person, not a role in a market`
+    const there = `a ${kind} fits only in People: trust is about a person, not a role in a category`
     for (const { role } of knitting.roles) assert.equal(check(K, role, kind, { subject }), there)
-    assert.throws(() => markets.ask(K, 'knitter', kind), { message: there })
+    assert.throws(() => categories.ask(K, 'knitter', kind), { message: there })
   }
-  const listing = 'a listing fits only in a market profile: it offers or requests as a role in a market'
-  const review = 'a review fits only in a market profile: ratings stay in a market, and are about skill'
+  const listing = 'a listing fits only in a category profile: it offers or requests as a role in a category'
+  const review = 'a review fits only in a category profile: ratings stay in a category, and are about skill'
   assert.equal(mine('listing', { title: 'Merino hats' }), listing)
   assert.equal(mine('listing', {}), listing)
   assert.equal(mine('review', { subject, score: '9' }), review)
   assert.equal(mine('offer', {}), 'offer is not a kind of entry: the kinds are listing, review, vouch, report and connection')
-  // ask agrees: People asks a connection, a vouch or a report, and a market profile never a connection or a vouch.
+  // ask agrees: People asks a connection, a vouch or a report, and a category profile never a connection or a vouch.
   assert.deepEqual(askMine('connection').map((f) => f.name), ['subject'])
   assert.equal(askMine('connection')[0]!.question, 'Who do you know?')
   assert.deepEqual(askMine('vouch').map((f) => f.name), ['subject', 'text'])
   assert.equal(askMine('vouch')[1]!.question, 'How do you know they are real and honest?')
   assert.deepEqual(askMine('report').map((f) => f.name), ['subject', 'text'])
-  assert.throws(() => markets.ask(PEOPLE, 'listing'), { message: listing })
-  assert.throws(() => markets.ask(PEOPLE, 'review'), { message: review })
+  assert.throws(() => categories.ask(PEOPLE, 'listing'), { message: listing })
+  assert.throws(() => categories.ask(PEOPLE, 'review'), { message: review })
 })
 
 test('a review or a report may carry a handshake: two taps, one each way between the writer and the subject, within a day', () => {
@@ -422,8 +422,8 @@ test('a connect message: one message by its sender\'s main key, its body connect
 
 // Question 2: do these two answers match?
 
-const date: Named = { name: 'when', piece: 'date' }
-const dates: Named = { name: 'days', piece: 'date', several: true }
+const date: Named = { name: 'when', type: 'date' }
+const dates: Named = { name: 'days', type: 'date', several: true }
 const Z = 'Europe/Madrid'
 const weekdays = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday']
 
@@ -494,9 +494,9 @@ test('two weekly answers are compared in the week of a given day', () => {
   // Madrid moves its clocks on 28 March 2027, New York on 14 March: in between, 15:00 in Madrid is 10:00 in New York, not 9:00.
   const madrid15 = { every: ['monday'], start: '15:00', zone: Z }
   const ny9 = { every: ['monday'], start: '09:00', end: '09:30', zone: 'America/New_York' }
-  assert.equal(markets.match(date, madrid15, ny9, { today: '2026-11-17' }), true)
-  assert.equal(markets.match(date, madrid15, ny9, { today: '2027-03-17' }), false)
-  assert.throws(() => markets.match(date, madrid15, ny9, { today: '17/11/2026' }), { message: 'today is "17/11/2026", and takes a day as YYYY-MM-DD' })
+  assert.equal(categories.match(date, madrid15, ny9, { today: '2026-11-17' }), true)
+  assert.equal(categories.match(date, madrid15, ny9, { today: '2027-03-17' }), false)
+  assert.throws(() => categories.match(date, madrid15, ny9, { today: '17/11/2026' }), { message: 'today is "17/11/2026", and takes a day as YYYY-MM-DD' })
 })
 
 test('hours hold their start and not their end, each read in its zone', () => {
@@ -516,7 +516,7 @@ test('hours hold their start and not their end, each read in its zone', () => {
 })
 
 test('places match when their circles touch', () => {
-  const place: Named = { name: 'area', piece: 'place' }
+  const place: Named = { name: 'area', type: 'place' }
   const getafe = { lat: '40.3083', lon: '-3.7327', radiusKm: 10 }
   const toledo = { lat: '39.8628', lon: '-4.0273', radiusKm: 5 }
   const retiro = { lat: '40.4153', lon: '-3.6845', radiusKm: 0 }
@@ -526,22 +526,22 @@ test('places match when their circles touch', () => {
 })
 
 test('numbers match when they overlap, choices when the same, and an answer left out matches anything', () => {
-  const age: Named = { name: 'age', piece: 'number', unit: 'years' }
+  const age: Named = { name: 'age', type: 'number', unit: 'years' }
   assert.equal(match(age, { from: '9', to: '11' }, '10'), true)
   assert.equal(match(age, { from: '18' }, { from: '30', to: '40' }), true)
   assert.equal(match(age, { to: '6' }, '7'), false)
   assert.equal(match({ ...age, several: true }, [{ from: '3', to: '5' }, { from: '9', to: '11' }], [{ from: '6', to: '8' }]), false)
   assert.equal(match({ ...age, several: true }, [{ from: '3', to: '5' }, { from: '9', to: '11' }], ['10']), true)
-  const kind: Named = { name: 'kind', piece: 'choice', values: ['hat', 'socks'] }
+  const kind: Named = { name: 'kind', type: 'choice', values: ['hat', 'socks'] }
   assert.equal(match(kind, 'hat', 'hat'), true)
   assert.equal(match(kind, 'hat', 'socks'), false)
   assert.equal(match({ ...kind, several: true }, ['hat', 'socks'], ['socks']), true)
   for (const field of [age, kind, date, { ...kind, several: true as const }]) assert.equal(match(field, undefined, ['10']), true)
-  assert.equal(match({ name: 'area', piece: 'place', several: true }, [{ lat: '40.4168', lon: '-3.7038', radiusKm: 5 }], undefined), true)
+  assert.equal(match({ name: 'area', type: 'place', several: true }, [{ lat: '40.4168', lon: '-3.7038', radiusKm: 5 }], undefined), true)
 })
 
 test("prices: the offer's costs no more than the request's, in the same currency and the same per", () => {
-  const field: Named = { name: 'price', piece: 'price', hourly: true }
+  const field: Named = { name: 'price', type: 'price', hourly: true }
   const offer = { amount: '35', currency: 'EUR' }
   assert.equal(match(field, offer, { amount: '35', currency: 'EUR' }), true)
   assert.equal(match(field, offer, { amount: '34.99', currency: 'EUR' }), false)
@@ -554,7 +554,7 @@ test("prices: the offer's costs no more than the request's, in the same currency
 })
 
 test("spots: the offer's are at least the request's", () => {
-  const spots: Named = { name: 'spots', piece: 'number' }
+  const spots: Named = { name: 'spots', type: 'number' }
   assert.equal(match(spots, '12', '3'), true)
   assert.equal(match(spots, '3', '3'), true)
   assert.equal(match(spots, '2', '3'), false)
@@ -564,11 +564,11 @@ test("spots: the offer's are at least the request's", () => {
   // The same answers in a number by another name overlap, or not.
   assert.equal(match({ ...spots, name: 'rooms' }, '12', '3'), false)
   // A field with no name could be spots, so match throws rather than guess.
-  assert.throws(() => markets.match({ piece: 'number' } as Named, '12', '3'), { message: 'match takes a field with its name, as ask gives it' })
+  assert.throws(() => categories.match({ type: 'number' } as Named, '12', '3'), { message: 'match takes a field with its name, as ask gives it' })
 })
 
 test('text, a photo and a link are read, not matched', () => {
-  for (const piece of ['text', 'photo', 'link'] as const) assert.equal(match({ name: piece, piece }, 'a', 'b'), true)
+  for (const type of ['text', 'photo', 'link'] as const) assert.equal(match({ name: type, type }, 'a', 'b'), true)
 })
 
 // Question 3: how does this answer read, in plain English?
@@ -632,7 +632,7 @@ test('a date shows its year only when it is a year or more from today', () => {
 })
 
 test('a price reads in its currency, an hour where it is per hour, and each where it is for one spot', () => {
-  const field: Field = { piece: 'price', hourly: true }
+  const field: Field = { type: 'price', hourly: true }
   assert.equal(read(field, { amount: '40', currency: 'USD' }), '$40')
   assert.equal(read(field, { amount: '18', currency: 'EUR', per: 'hour' }), '€18 an hour')
   assert.equal(read(field, { amount: '18.5', currency: 'EUR' }), '€18.50')
@@ -649,53 +649,53 @@ test('a price reads in its currency, an hour where it is per hour, and each wher
   assert.equal(full(client, { amount: '25', currency: 'EUR' }), '€25')
 })
 
-test('the other pieces read in plain words', () => {
-  assert.equal(read({ piece: 'number', unit: 'years' }, { from: '9', to: '11' }), '9 to 11 years')
-  assert.equal(read({ piece: 'number', unit: 'years' }, { from: '18' }), '18 years or more')
-  assert.equal(read({ piece: 'number', unit: 'hours' }, '1'), '1 hour')
-  assert.equal(read({ piece: 'number', unit: 'square-metres' }, '1300'), '1,300 square metres')
-  assert.equal(read({ piece: 'number' }, { to: '4' }), 'Up to 4')
-  assert.equal(read({ piece: 'number', several: true }, [{ from: '3', to: '5' }, { from: '9', to: '11' }]), '3 to 5 and 9 to 11')
+test('the other types read in plain words', () => {
+  assert.equal(read({ type: 'number', unit: 'years' }, { from: '9', to: '11' }), '9 to 11 years')
+  assert.equal(read({ type: 'number', unit: 'years' }, { from: '18' }), '18 years or more')
+  assert.equal(read({ type: 'number', unit: 'hours' }, '1'), '1 hour')
+  assert.equal(read({ type: 'number', unit: 'square-metres' }, '1300'), '1,300 square metres')
+  assert.equal(read({ type: 'number' }, { to: '4' }), 'Up to 4')
+  assert.equal(read({ type: 'number', several: true }, [{ from: '3', to: '5' }, { from: '9', to: '11' }]), '3 to 5 and 9 to 11')
   assert.equal(read(knitting.listing.age!, [{ from: '2', to: '10' }, { to: '1' }]), '2 to 10 years and up to 1 year')
   assert.equal(read(knitting.listing.age!, [{ to: '1' }, { from: '1' }]), 'Up to 1 year and 1 year or more')
   // A place reads as its numbers, in a line and in full.
-  assert.equal(read({ piece: 'place', several: true }, [{ ...madrid, radiusKm: 1 }, { ...madrid, radiusKm: 0 }]), 'Around 40.4168, -3.7038, 1 km; 40.4168, -3.7038')
-  assert.equal(full({ piece: 'place' }, madrid), 'Around 40.4168, -3.7038, 5 km')
+  assert.equal(read({ type: 'place', several: true }, [{ ...madrid, radiusKm: 1 }, { ...madrid, radiusKm: 0 }]), 'Around 40.4168, -3.7038, 1 km; 40.4168, -3.7038')
+  assert.equal(full({ type: 'place' }, madrid), 'Around 40.4168, -3.7038, 5 km')
   assert.equal(read(knitting.listing.languages!, ['es', 'en', 'pt']), 'Spanish, English and Portuguese')
   assert.equal(read(knitting.listing.size!, ['xl']), 'XL')
   assert.equal(read(knitting.listing.handover!, ['in-person']), 'In person')
   // A value's words and a label read as inside a sentence, with a capital first or alone; a name or an abbreviation keeps its own.
-  assert.equal(read({ piece: 'choice', values: ['weekly', 'every-two-weeks'], several: true }, ['weekly', 'every-two-weeks']), 'Weekly and every two weeks')
+  assert.equal(read({ type: 'choice', values: ['weekly', 'every-two-weeks'], several: true }, ['weekly', 'every-two-weeks']), 'Weekly and every two weeks')
   assert.equal(read(knitting.listing.handover!, ['shipped', 'in-person']), 'Shipped and in person')
   assert.equal(read(knitting.listing.size!, ['m', 'xl']), 'M and XL')
-  assert.equal(read({ piece: 'text', several: true }, ['merino', 'alpaca']), 'merino and alpaca')
-  const help = { piece: 'choice' as const, several: true as const, values: ['food', 'events', 'farm', 'building'], ask: { labels: { food: 'food banks', events: 'community events', farm: 'farm work, crops and land', building: 'building and repairs' } } }
+  assert.equal(read({ type: 'text', several: true }, ['merino', 'alpaca']), 'merino and alpaca')
+  const help = { type: 'choice' as const, several: true as const, values: ['food', 'events', 'farm', 'building'], ask: { labels: { food: 'food banks', events: 'community events', farm: 'farm work, crops and land', building: 'building and repairs' } } }
   assert.equal(read(help, ['food']), 'Food banks')
   assert.equal(read(help, ['events', 'food']), 'Community events and food banks')
   // When any answer's words hold a comma or "and", the list joins with semicolons, so each answer stays whole.
   assert.equal(read(help, ['building', 'farm']), 'Building and repairs; farm work, crops and land')
   assert.equal(read(help, ['food', 'building']), 'Food banks; building and repairs')
-  assert.equal(read({ piece: 'text', several: true }, ['Gas Safe, level 2', 'Part P']), 'Gas Safe, level 2; Part P')
-  assert.equal(read({ piece: 'number', several: true, unit: 'square-metres' }, ['1300', '2000']), '1,300 square metres and 2,000 square metres')
-  assert.equal(read({ piece: 'photo', several: true }, [photo.sha256]), '1 photo')
-  assert.equal(read({ piece: 'link' }, 'https://example.com'), 'https://example.com')
+  assert.equal(read({ type: 'text', several: true }, ['Gas Safe, level 2', 'Part P']), 'Gas Safe, level 2; Part P')
+  assert.equal(read({ type: 'number', several: true, unit: 'square-metres' }, ['1300', '2000']), '1,300 square metres and 2,000 square metres')
+  assert.equal(read({ type: 'photo', several: true }, [photo.sha256]), '1 photo')
+  assert.equal(read({ type: 'link' }, 'https://example.com'), 'https://example.com')
 })
 
-// Question 4: what does this market ask this role?
+// Question 4: what does this category ask this role?
 
-test("a market asks a role its fields in order: title, description, the preview, the rest, each after the fields its when names, then contact", () => {
+test("a category asks a role its fields in order: title, description, the preview, the rest, each after the fields its when names, then contact", () => {
   assert.deepEqual(ask(K, 'knitter').map((f) => f.name), ['title', 'description', 'kind', 'photos', 'price', 'wearer', 'size', 'age', 'chest', 'footLength', 'yarns', 'deposit', 'spots', 'days', 'handover', 'area', 'meet', 'shipsTo', 'languages', 'shop', 'contact'])
   assert.deepEqual(ask(K, 'client').map((f) => f.name), ['title', 'description', 'kind', 'price', 'wearer', 'size', 'age', 'chest', 'footLength', 'yarns', 'due', 'handover', 'area', 'meet', 'languages', 'contact'])
   // Title, then description, come first even where the preview names description later, or the file holds it later.
   const late = { ...knitting, preview: ['kind', 'description'], listing: { kind: knitting.listing.kind!, description: knitting.listing.description! } }
-  assert.deepEqual(loadGiven({ ...files, markets: [late] }).ask(K, 'client').map((f) => f.name), ['title', 'description', 'kind', 'contact'])
-  // A market with no description still asks its title first.
+  assert.deepEqual(loadGiven({ ...files, categories: [late] }).ask(K, 'client').map((f) => f.name), ['title', 'description', 'kind', 'contact'])
+  // A category with no description still asks its title first.
   const bare = { ...knitting, preview: undefined, listing: { kind: knitting.listing.kind! } }
-  assert.deepEqual(loadGiven({ ...files, markets: [bare] }).ask(K, 'client').map((f) => f.name), ['title', 'kind', 'contact'])
+  assert.deepEqual(loadGiven({ ...files, categories: [bare] }).ask(K, 'client').map((f) => f.name), ['title', 'kind', 'contact'])
   assert.deepEqual(ask(K, 'client', 'review', 'knitter').map((f) => f.name), ['subject', 'listing', 'score', 'text', 'onTime', 'daysLate', 'again'])
   assert.deepEqual(ask(K, 'knitter', 'review', 'client').map((f) => f.name), ['subject', 'listing', 'score', 'text', 'paid', 'again'])
   assert.deepEqual(ask(K, 'knitter', 'report').map((f) => f.name), ['subject', 'text'])
-  assert.throws(() => markets.ask(K, 'seller'), { message: 'seller is not a role in knitting: its roles are knitter, client' })
+  assert.throws(() => categories.ask(K, 'seller'), { message: 'seller is not a role in knitting: its roles are knitter, client' })
 })
 
 test("each field comes with its words: the role's, or else the field's, or else its label, or else its name in words", () => {
@@ -715,7 +715,7 @@ test("each field comes with its words: the role's, or else the field's, or else 
   assert.deepEqual(client.age!.start, { range: false })
   assert.equal(client.chest!.hint, 'Round its widest part, in centimetres.')
   assert.deepEqual(client.due!.start, { way: 'day', hours: false })
-  // A start merges, key by key: the role's over the field's, the field's over the piece's own.
+  // A start merges, key by key: the role's over the field's, the field's over the type's own.
   assert.deepEqual(knitter.meet!.start, { way: 'from-to', hours: true })
   assert.deepEqual(client.meet!.start, { way: 'day', hours: true })
   // A price opens per hour where the role's start says so, or else as a total.
@@ -746,7 +746,7 @@ test("each field comes with its words: the role's, or else the field's, or else 
   assert.equal(by('knitter', 'review', 'client').paid!.question, 'Did they pay as agreed?')
 })
 
-test("previewOf gives a market's preview, or else price, then its place fields, of those it has", () => {
+test("previewOf gives a category's preview, or else price, then its place fields, of those it has", () => {
   assert.deepEqual(previewOf(knitting), knitting.preview)
   const { preview: _preview, ...none } = knitting
   assert.deepEqual(previewOf(none), ['price', 'area'])
@@ -763,10 +763,10 @@ test("labelOf and valuesOf give a choice's values and how each reads, as ask's c
   assert.equal(labelOf(knitting.listing.wearer!, 'children', lists), 'Children and babies')
   assert.equal(labelOf(knitting.listing.wearer!, 'children', lists, false), 'children and babies')
   assert.equal(labelOf(knitting.listing.languages!, 'es', lists), 'Spanish')
-  assert.deepEqual(valuesOf({ piece: 'text' }, lists), [])
+  assert.deepEqual(valuesOf({ type: 'text' }, lists), [])
 })
 
-test('the shared fields are pieces, a name in words reads as people write it, and every shared field has a label', () => {
+test('a name in words reads as people write it, and every shared field has a label', () => {
   for (const fields of Object.values(SHARED)) for (const field of Object.values(fields)) assert.ok(field.ask?.label)
   assert.equal(nameWords('footLength'), 'Foot length')
   assert.equal(nameWords('taughtIn'), 'Taught in')
@@ -781,6 +781,6 @@ test('the browser entry answers every call with code from strings disallowed, as
   })
   assert.equal(run.status, 0, run.stderr)
   assert.ok(calls.length > 200)
-  const expected = calls.map(([method, ...args]) => (markets[method] as (...a: unknown[]) => unknown)(...args))
+  const expected = calls.map(([method, ...args]) => (categories[method] as (...a: unknown[]) => unknown)(...args))
   assert.deepEqual(JSON.parse(run.stdout), JSON.parse(JSON.stringify(expected)))
 })

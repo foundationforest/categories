@@ -11,24 +11,24 @@
   ],
   "listing": {
     "description": {
-      "piece": "text",
+      "type": "text",
       "ask": { "label": "Description", "long": true, "as": { "tutor": { "question": "What should a student know before writing to you?" }, "student": { "question": "What should a tutor know before writing to you?" } } }
     },
     "subjects": {
-      "piece": "choice",
+      "type": "choice",
       "values": ["maths", "physics", "chemistry", "biology", "languages", "history", "geography", "economics", "accounting", "computer-science", "philosophy", "chess"],
       "several": true,
       "ask": { "label": "Subjects", "as": { "tutor": { "question": "Which subjects do you teach?" }, "student": { "question": "Which subjects?" } } }
     },
     "taughtLanguages": {
-      "piece": "choice",
+      "type": "choice",
       "values": "languages",
       "several": true,
       "when": { "subjects": ["languages"] },
       "ask": { "label": "Languages taught", "as": { "tutor": { "question": "Which languages do you teach?" }, "student": { "question": "Which languages?" } } }
     },
     "levels": {
-      "piece": "choice",
+      "type": "choice",
       "values": ["primary", "secondary", "university", "adult"],
       "several": true,
       "ask": {
@@ -38,13 +38,13 @@
       }
     },
     "mode": {
-      "piece": "choice",
+      "type": "choice",
       "values": ["in-person", "online"],
       "several": true,
       "ask": { "label": "Where", "as": { "tutor": { "question": "Do you teach online or in person?" }, "student": { "question": "Online or in person?" } } }
     },
     "area": {
-      "piece": "place",
+      "type": "place",
       "when": { "mode": ["in-person"] },
       "ask": {
         "label": "Area",
@@ -55,7 +55,7 @@
       }
     },
     "price": {
-      "piece": "price",
+      "type": "price",
       "hourly": true,
       "ask": {
         "label": "Price",

@@ -11,7 +11,7 @@
   ],
   "listing": {
     "description": {
-      "piece": "text",
+      "type": "text",
       "ask": {
         "label": "Description",
         "long": true,
@@ -22,7 +22,7 @@
       }
     },
     "area": {
-      "piece": "place",
+      "type": "place",
       "ask": {
         "label": "Area",
         "as": {
@@ -32,21 +32,21 @@
       }
     },
     "dates": {
-      "piece": "date",
+      "type": "date",
       "several": true,
       "ask": { "label": "Dates", "start": { "way": "from-to" }, "as": { "host": { "question": "When can you host?" }, "guest": { "question": "When do you need a place?" } } }
     },
     "bed": {
-      "piece": "choice",
+      "type": "choice",
       "values": ["couch", "shared-room", "private-room"],
       "several": true,
       "ask": { "label": "Bed", "as": { "host": { "question": "Where would guests sleep?" }, "guest": { "question": "Where are you happy to sleep?" } } }
     },
     "spots": {
-      "piece": "number",
+      "type": "number",
       "ask": { "label": "Guests", "as": { "host": { "question": "How many guests at once?", "hint": "Your limit, such as 2." }, "guest": { "question": "How many of you are travelling?" } } }
     },
-    "photos": { "piece": "photo", "several": true, "roles": ["host"], "ask": { "label": "Photos", "question": "Any photos of where guests sleep?" } }
+    "photos": { "type": "photo", "several": true, "roles": ["host"], "ask": { "label": "Photos", "question": "Any photos of where guests sleep?" } }
   },
   "preview": ["area", "dates", "bed", "spots", "photos"]
 }

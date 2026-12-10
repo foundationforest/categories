@@ -11,7 +11,7 @@
   ],
   "listing": {
     "description": {
-      "piece": "text",
+      "type": "text",
       "ask": {
         "label": "Description",
         "long": true,
@@ -22,7 +22,7 @@
       }
     },
     "help": {
-      "piece": "choice",
+      "type": "choice",
       "values": ["farm-work", "farm-animals", "gardening", "building", "hostel-work", "house-sitting", "pet-sitting", "cooking", "cleaning", "teaching", "digital-work"],
       "several": true,
       "ask": {
@@ -39,7 +39,7 @@
       }
     },
     "pets": {
-      "piece": "choice",
+      "type": "choice",
       "values": ["dogs", "cats", "birds", "fish", "reptiles", "small-pets"],
       "several": true,
       "when": { "help": ["pet-sitting"] },
@@ -50,7 +50,7 @@
       }
     },
     "area": {
-      "piece": "place",
+      "type": "place",
       "ask": {
         "label": "Area",
         "as": {
@@ -60,12 +60,12 @@
       }
     },
     "dates": {
-      "piece": "date",
+      "type": "date",
       "several": true,
       "ask": { "label": "Dates", "start": { "way": "from-to" }, "as": { "host": { "question": "When can you host?" }, "guest": { "question": "When do you need a place?" } } }
     },
     "weeklyHours": {
-      "piece": "number",
+      "type": "number",
       "unit": "hours",
       "ask": {
         "label": "Hours a week",
@@ -77,7 +77,7 @@
       }
     },
     "included": {
-      "piece": "choice",
+      "type": "choice",
       "values": ["shared-room", "private-room", "whole-home", "caravan", "tent", "breakfast", "lunch", "dinner", "internet"],
       "several": true,
       "ask": {
@@ -89,10 +89,10 @@
       }
     },
     "spots": {
-      "piece": "number",
+      "type": "number",
       "ask": { "label": "Guests", "as": { "host": { "question": "How many guests at once?", "hint": "Your limit, such as 2." }, "guest": { "question": "How many of you are travelling?" } } }
     },
-    "photos": { "piece": "photo", "several": true, "roles": ["host"], "ask": { "label": "Photos", "question": "Any photos of the place and the work?" } }
+    "photos": { "type": "photo", "several": true, "roles": ["host"], "ask": { "label": "Photos", "question": "Any photos of the place and the work?" } }
   },
   "preview": ["help", "pets", "area", "dates", "included", "weeklyHours", "photos"]
 }

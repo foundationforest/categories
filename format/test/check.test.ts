@@ -1,8 +1,8 @@
-// build/check.sh's check, scripts/check.ts, on checkouts made for each case from the test market,
-// knitting.json, with this checkout's build/lists.json, build/market.schema.json and build/icons.json
-// unless a case gives its own; and, for the rules that a shared list, labels.json and a market live
+// format/check.sh's check, scripts/check.ts, on checkouts made for each case from the test category,
+// knitting.json, with this checkout's lists.json, format/category.schema.json and format/icons.json
+// unless a case gives its own; and, for the rules that a shared list, labels.json and a category live
 // on main only grow, a copy of main made the same way. A checkout made here has no directory and no
-// labels.json unless a case gives one, so one whose markets all pass fails only with the directory
+// labels.json unless a case gives one, so one whose categories all pass fails only with the directory
 // files and labels.json stale.
 
 import assert from 'node:assert/strict'
@@ -12,38 +12,38 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { PIECES, UNITS } from '../src/markets.ts'
+import { FIELD_TYPES, UNITS } from '../src/categories.ts'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 const json = (path: string) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'))
 const knitting = JSON.parse(readFileSync(new URL('knitting.json', import.meta.url), 'utf8'))
 /**
- * Each market's number, by its name: the test market's own for it, and the next for each name after,
+ * Each category's number, by its name: the test category's own for it, and the next for each name after,
  * so a copy on main and the same copy here hold the same number, and no two copies share one.
  */
 const numbers = new Map<string, number>([[knitting.name, knitting.number]])
 const numberOf = (name: string): number => numbers.get(name) ?? numbers.set(name, Math.max(...numbers.values()) + 1).get(name)!
-/** A copy of the test market to change, by another name if given. Only the test market keeps its icon, since no two markets share one. */
+/** A copy of the test category to change, by another name if given. Only the test category keeps its icon, since no two categories share one. */
 const copy = (name = 'knitting'): any => {
-  const market = { ...structuredClone(knitting), name, number: numberOf(name) }
-  if (name !== knitting.name) delete market.icon
-  return market
+  const category = { ...structuredClone(knitting), name, number: numberOf(name) }
+  if (name !== knitting.name) delete category.icon
+  return category
 }
 
 /** labels, when given, are written as labels.json: a list as the check writes one, or text as it is. */
-type Checkout = { markets: any[]; lists?: object; schema?: object; labels?: string[] | string }
+type Checkout = { categories: any[]; lists?: object; schema?: object; labels?: string[] | string }
 
 /** What the check prints for `checkout`, compared with `main` when given, and the directory it writes. */
 const run = (checkout: Checkout, main?: Checkout) => {
   const dirs: string[] = []
-  const make = ({ markets, lists = json('build/lists.json'), schema = json('build/market.schema.json'), labels }: Checkout) => {
-    const dir = mkdtempSync(join(tmpdir(), 'markets-'))
+  const make = ({ categories, lists = json('lists.json'), schema = json('format/category.schema.json'), labels }: Checkout) => {
+    const dir = mkdtempSync(join(tmpdir(), 'categories-'))
     dirs.push(dir)
-    for (const path of ['build', 'markets']) mkdirSync(join(dir, path))
-    writeFileSync(join(dir, 'build/lists.json'), JSON.stringify(lists))
-    writeFileSync(join(dir, 'build/market.schema.json'), JSON.stringify(schema))
-    writeFileSync(join(dir, 'build/icons.json'), JSON.stringify(json('build/icons.json')))
-    for (const market of markets) writeFileSync(join(dir, `markets/${market.name}.json`), JSON.stringify(market))
+    for (const path of ['format', 'categories']) mkdirSync(join(dir, path))
+    writeFileSync(join(dir, 'lists.json'), JSON.stringify(lists))
+    writeFileSync(join(dir, 'format/category.schema.json'), JSON.stringify(schema))
+    writeFileSync(join(dir, 'format/icons.json'), JSON.stringify(json('format/icons.json')))
+    for (const category of categories) writeFileSync(join(dir, `categories/${category.name}.json`), JSON.stringify(category))
     if (labels !== undefined) writeFileSync(join(dir, 'labels.json'), typeof labels === 'string' ? labels : labelsText(labels))
     return dir
   }
@@ -60,60 +60,60 @@ const run = (checkout: Checkout, main?: Checkout) => {
 }
 /** labels.json as the check writes it. */
 const labelsText = (labels: string[]) => `${JSON.stringify(labels, null, 2)}\n`
-/** What the check says of one market, the test market changed as given. */
-const said = (change: (market: any) => void) => {
-  const market = copy()
-  change(market)
-  return run({ markets: [market] }).stderr
+/** What the check says of one category, the test category changed as given. */
+const said = (change: (category: any) => void) => {
+  const category = copy()
+  change(category)
+  return run({ categories: [category] }).stderr
 }
-const of = (...lines: string[]) => ['markets/knitting.json:', ...lines.map((line) => `  - ${line}`), ''].join('\n')
+const of = (...lines: string[]) => ['categories/knitting.json:', ...lines.map((line) => `  - ${line}`), ''].join('\n')
 
-const directoryStale = 'directory.json:\n  - was stale: rewritten from the market files; commit it\ndirectory.md:\n  - was stale: rewritten from the market files; commit it\n'
+const directoryStale = 'directory.json:\n  - was stale: rewritten from the category files; commit it\ndirectory.md:\n  - was stale: rewritten from the category files; commit it\n'
 const labelsStale = '  - was stale: rewritten, each label kept and each new one added; commit it\n'
 const stale = `${directoryStale}labels.json:\n${labelsStale}`
-const closing = 'A market live on main only grows: one that must break becomes a new market, with a new name.\n'
+const closing = 'A category live on main only grows: one that must break becomes a new category, with a new name.\n'
 
-test('the test market passes, and the directory holds what a list of markets shows', () => {
+test('the test category passes, and the directory holds what a list of categories shows', () => {
   const plain = { ...copy('weaving'), status: 'beta', summary: 'Weavers weave cloth to order' }
   delete plain.description
-  const ran = run({ markets: [copy(), plain] })
+  const ran = run({ categories: [copy(), plain] })
   assert.equal(ran.stderr, stale)
-  const listed = JSON.parse(ran.directory!).markets
+  const listed = JSON.parse(ran.directory!).categories
   const { summary, description, roles } = knitting
   assert.deepEqual(listed[0], { name: 'knitting', summary, description, status: 'live', icon: 'yarn', number: 1, roles })
   // With no icon and no description, the directory leaves them out.
   assert.deepEqual(Object.keys(listed[1]), ['name', 'summary', 'status', 'number', 'roles'])
-  // People, beside the markets, with its name and words.
+  // People, beside the categories, with its name and words.
   const people = JSON.parse(ran.directory!).people
   assert.deepEqual(people, json('directory.json').people)
   assert.deepEqual(Object.keys(people), ['name', 'summary', 'description'])
   assert.equal(people.name, 'people')
   const lines = ran.md!.split('\n')
   assert.ok(lines.includes(`People, \`people\`: ${people.summary} ${people.description}`))
-  assert.ok(lines.includes(`- [\`knitting\`](markets/knitting.json) (live): ${summary} ${description} Roles: knitter (offers), client (requests).`))
-  assert.ok(lines.includes('- [`weaving`](markets/weaving.json) (beta): Weavers weave cloth to order. Roles: knitter (offers), client (requests).'))
+  assert.ok(lines.includes(`- [\`knitting\`](categories/knitting.json) (live): ${summary} ${description} Roles: knitter (offers), client (requests).`))
+  assert.ok(lines.includes('- [`weaving`](categories/weaving.json) (beta): Weavers weave cloth to order. Roles: knitter (offers), client (requests).'))
 })
 
-test("no market is named people, People's label", () => {
-  assert.equal(run({ markets: [{ ...copy('people'), status: 'beta' }] }).stderr, 'markets/people.json:\n  - /name: "people" is People\'s label, the profile in no market, so no market takes it\n')
+test("no category is named people, People's label", () => {
+  assert.equal(run({ categories: [{ ...copy('people'), status: 'beta' }] }).stderr, 'categories/people.json:\n  - /name: "people" is People\'s label, the profile in no category, so no category takes it\n')
 })
 
-test('the shortest market file is names and pieces', () => {
-  const shortest = { name: 'knitting', summary: 'Knitters knit clothes to order.', status: 'beta', number: 1, roles: [{ role: 'knitter', listings: 'offers' }], listing: { description: { piece: 'text' }, kind: { piece: 'choice', values: ['hat'] } } }
-  assert.equal(run({ markets: [shortest] }).stderr, stale)
+test('the shortest category file is names and types', () => {
+  const shortest = { name: 'knitting', summary: 'Knitters knit clothes to order.', status: 'beta', number: 1, roles: [{ role: 'knitter', listings: 'offers' }], listing: { description: { type: 'text' }, kind: { type: 'choice', values: ['hat'] } } }
+  assert.equal(run({ categories: [shortest] }).stderr, stale)
 })
 
-test('a market says its summary, whether it is live or beta, and its number', () => {
+test('a category says its summary, whether it is live or beta, and its number', () => {
   assert.equal(said((m) => delete m.status), of('the file: "status" is missing'))
   assert.equal(said((m) => (m.status = 'alpha')), of('/status must be one of "live", "beta"'))
-  assert.equal(said((m) => (m.summary = `Knitters knit ${'a'.repeat(80)}.`)), of('/summary must be at most 80 characters: an app shows it where someone picks a market'))
+  assert.equal(said((m) => (m.summary = `Knitters knit ${'a'.repeat(80)}.`)), of('/summary must be at most 80 characters: an app shows it where someone picks a category'))
   assert.equal(said((m) => (m.summary = 'Knitters knit.\nTo order.')), of('/summary must be one line of text, not only spaces'))
   for (const number of [0, 1.5, '3']) assert.equal(said((m) => (m.number = number)), of('/number must be a whole number from 1'))
 })
 
-test('each field is one of the eight pieces, and each rule is kept to the pieces it fits', () => {
-  assert.equal(said((m) => (m.listing.yarns.piece = 'words')), of(`/listing/yarns/piece must be one of ${PIECES.map((p) => JSON.stringify(p)).join(', ')}`))
-  assert.equal(said((m) => delete m.listing.yarns.piece), of('/listing/yarns: "piece" is missing'))
+test('each field is one of the eight types, and each rule is kept to the types it fits', () => {
+  assert.equal(said((m) => (m.listing.yarns.type = 'words')), of(`/listing/yarns/type must be one of ${FIELD_TYPES.map((p) => JSON.stringify(p)).join(', ')}`))
+  assert.equal(said((m) => delete m.listing.yarns.type), of('/listing/yarns: "type" is missing'))
   assert.equal(said((m) => (m.listing.yarns.description = 'The yarns.')), of('/listing/yarns: unknown key "description"'))
   assert.equal(said((m) => delete m.listing.kind.values), of('/listing/kind: "values" is missing'))
   assert.equal(
@@ -143,44 +143,44 @@ test('a price is per hour only where its field is hourly, and opens per hour onl
   assert.equal(said((m) => (m.listing.price.ask.as.client.start = { per: 'day' })), of('/listing/price/ask/as/client/start/per must be "hour", or left out: a price is per hour or for the whole deal'))
 })
 
-test('several names roles of the market, and roles the field is for', () => {
+test('several names roles of the category, and roles the field is for', () => {
   assert.equal(said((m) => (m.listing.size.several = ['knitter', 'seller'])), of('/listing/size/several: "seller" is not a role here: the roles are knitter, client'))
   assert.equal(said((m) => (m.listing.photos.several = ['client'])), of('/listing/photos/several: "client" is not a role photos is for: its roles are knitter'))
   for (const several of [[], ['knitter', 'knitter'], false, 'knitter']) assert.equal(said((m) => (m.listing.size.several = several)), of('/listing/size/several must be true, a list of roles, or left out'), JSON.stringify(several))
 })
 
-test("a choice's values are its own list, or the name of a shared list in build/lists.json", () => {
-  assert.equal(said((m) => (m.listing.languages.values = 'tongues')), of('/listing/languages/values: "tongues" is not a list in build/lists.json'))
-  assert.equal(said((m) => (m.listing.languages.values = [])), of('/listing/languages/values must be a list of values, or the name of a list in build/lists.json'))
-  assert.equal(said((m) => (m.listing.languages.values = 'Languages')), of('/listing/languages/values must be a list of values, or the name of a list in build/lists.json'))
+test("a choice's values are its own list, or the name of a shared list in lists.json", () => {
+  assert.equal(said((m) => (m.listing.languages.values = 'tongues')), of('/listing/languages/values: "tongues" is not a list in lists.json'))
+  assert.equal(said((m) => (m.listing.languages.values = [])), of('/listing/languages/values must be a list of values, or the name of a list in lists.json'))
+  assert.equal(said((m) => (m.listing.languages.values = 'Languages')), of('/listing/languages/values must be a list of values, or the name of a list in lists.json'))
 })
 
-test('the shared names keep their meaning, and a market never lists the fields every entry holds', () => {
-  assert.equal(said((m) => (m.listing.description = { piece: 'choice', values: ['x'] })), of('/listing/description/piece must be "text": description is a shared name, a listing\'s main text'))
+test('the shared names keep their meaning, and a category never lists the fields every entry holds', () => {
+  assert.equal(said((m) => (m.listing.description = { type: 'choice', values: ['x'] })), of('/listing/description/type must be "text": description is a shared name, a listing\'s main text'))
   assert.equal(said((m) => (m.listing.description.several = true)), of('/listing/description must not hold "several": description is a shared name, and a listing holds one'))
-  assert.equal(said((m) => (m.listing.price = { piece: 'number' })), of('/listing/price/piece must be "price": price is a shared name, the money a program sorts by'))
-  assert.equal(said((m) => (m.listing.spots = { piece: 'text' })), of('/listing/spots/piece must be "number": spots is a shared name, how many places an offer has or how many people a request is for'))
-  assert.equal(said((m) => (m.listing.spots = { piece: 'number', several: true, unit: 'days' })), of('/listing/spots must not hold "several": spots is a shared name, one whole number', '/listing/spots must not hold "unit": spots is a shared name, a count of places'))
-  assert.equal(said((m) => (m.listing.contact = { piece: 'text' })), of('/listing: "contact" is a field every listing may hold: build/README.md defines it, and no market lists it'))
-  assert.equal(said((m) => (m.listing.title = { piece: 'text' })), of('/listing: "title" is a field every listing may hold: build/README.md defines it, and no market lists it'))
-  assert.equal(said((m) => (m.review.score = { piece: 'number' })), of('/review: "score" is a field every review holds: build/README.md defines it, and a market adds only others'))
-  assert.equal(said((m) => (m.review.handshake = { piece: 'text' })), of('/review: "handshake" is the handshake any review may carry: build/README.md defines it, and no market lists it'))
-  assert.equal(said((m) => (m.listing.files = { piece: 'photo' })), of('/listing: "files" is not a field name: the standard keeps it for the files an entry names'))
-  assert.equal(said((m) => (m.listing['start-time'] = { piece: 'date' })), of('/listing: "start-time" is not a field name: a lowercase letter, then letters and digits, at most 64 characters'))
+  assert.equal(said((m) => (m.listing.price = { type: 'number' })), of('/listing/price/type must be "price": price is a shared name, the money a program sorts by'))
+  assert.equal(said((m) => (m.listing.spots = { type: 'text' })), of('/listing/spots/type must be "number": spots is a shared name, how many places an offer has or how many people a request is for'))
+  assert.equal(said((m) => (m.listing.spots = { type: 'number', several: true, unit: 'days' })), of('/listing/spots must not hold "several": spots is a shared name, one whole number', '/listing/spots must not hold "unit": spots is a shared name, a count of places'))
+  assert.equal(said((m) => (m.listing.contact = { type: 'text' })), of('/listing: "contact" is a field every listing may hold: format/README.md defines it, and no category lists it'))
+  assert.equal(said((m) => (m.listing.title = { type: 'text' })), of('/listing: "title" is a field every listing may hold: format/README.md defines it, and no category lists it'))
+  assert.equal(said((m) => (m.review.score = { type: 'number' })), of('/review: "score" is a field every review holds: format/README.md defines it, and a category adds only others'))
+  assert.equal(said((m) => (m.review.handshake = { type: 'text' })), of('/review: "handshake" is the handshake any review may carry: format/README.md defines it, and no category lists it'))
+  assert.equal(said((m) => (m.listing.files = { type: 'photo' })), of('/listing: "files" is not a field name: the standard keeps it for the files an entry names'))
+  assert.equal(said((m) => (m.listing['start-time'] = { type: 'date' })), of('/listing: "start-time" is not a field name: a lowercase letter, then letters and digits, at most 64 characters'))
 })
 
-test('roles, when and preview name what the market has, and when never goes in a loop', () => {
+test('roles, when and preview name what the category has, and when never goes in a loop', () => {
   assert.equal(said((m) => (m.listing.photos.roles = ['knitter', 'seller'])), of('/listing/photos/roles: "seller" is not a role here: the roles are knitter, client'))
   assert.equal(said((m) => m.roles.push({ role: 'client', listings: 'offers' })), of('the role "client" is listed twice'))
   assert.equal(said((m) => (m.listing.chest.when = { yarns: ['merino'] })), of('/listing/chest/when: "yarns" is not a choice field in "listing"'))
   assert.equal(said((m) => (m.listing.chest.when = { kind: ['shawl'] })), of('/listing/chest/when/kind: "shawl" is not one of kind\'s values'))
   assert.equal(said((m) => (m.listing.chest.when = { languages: ['es', 'Spanish'] })), of('/listing/chest/when/languages: "Spanish" is not one of languages\'s values'))
-  assert.equal(said((m) => (m.listing.colour = { piece: 'choice', values: ['red'], roles: ['knitter'] }) && (m.listing.chest.when = { colour: ['red'], kind: ['jumper'] })), of('/listing/chest: its when names "colour", which is only for knitter, so its roles must be among those'))
+  assert.equal(said((m) => (m.listing.colour = { type: 'choice', values: ['red'], roles: ['knitter'] }) && (m.listing.chest.when = { colour: ['red'], kind: ['jumper'] })), of('/listing/chest: its when names "colour", which is only for knitter, so its roles must be among those'))
   assert.equal(said((m) => (m.listing.kind.when = { size: ['m'] })), of('/listing: when goes in a loop (kind depends on size depends on kind), so a form cannot ask any of them first'))
   assert.equal(said((m) => (m.preview = ['kind', 'colour'])), of('/preview: "colour" is not a field in "listing": the fields are description, kind, wearer, size, age, chest, footLength, yarns, price, deposit, spots, days, due, handover, area, meet, shipsTo, languages, photos, shop'))
 })
 
-test('suggestions are checked only to be well formed: each key for the piece it opens, each role and label for one the market has', () => {
+test('suggestions are checked only to be well formed: each key for the type it opens, each role and label for one the category has', () => {
   assert.equal(
     said((m) => {
       m.listing.kind.ask.long = true
@@ -212,116 +212,116 @@ test('suggestions are checked only to be well formed: each key for the piece it 
   assert.equal(said((m) => (m.listing.languages.ask.labels = { es: 'Castilian' })), stale)
 })
 
-test('an icon is one of the Phosphor icons in build/icons.json, and no two markets share an icon or a number', () => {
-  assert.equal(said((m) => (m.icon = 'knitting-needles')), of('/icon: "knitting-needles" is not a Phosphor icon: build/icons.json lists them'))
-  const markets = [copy(), { ...copy('weaving'), icon: 'yarn', number: 1 }, copy('sewing')]
-  assert.equal(run({ markets }).stderr, [
-    'markets/knitting.json:',
-    '  - /icon: "yarn" is also the icon of weaving: no two markets share one, so a list of them tells each apart',
-    '  - /number: 1 is also the number of weaving: no two markets share one, since apps tell markets apart by it',
-    'markets/weaving.json:',
-    '  - /icon: "yarn" is also the icon of knitting: no two markets share one, so a list of them tells each apart',
-    '  - /number: 1 is also the number of knitting: no two markets share one, since apps tell markets apart by it',
+test('an icon is one of the Phosphor icons in format/icons.json, and no two categories share an icon or a number', () => {
+  assert.equal(said((m) => (m.icon = 'knitting-needles')), of('/icon: "knitting-needles" is not a Phosphor icon: format/icons.json lists them'))
+  const categories = [copy(), { ...copy('weaving'), icon: 'yarn', number: 1 }, copy('sewing')]
+  assert.equal(run({ categories }).stderr, [
+    'categories/knitting.json:',
+    '  - /icon: "yarn" is also the icon of weaving: no two categories share one, so a list of them tells each apart',
+    '  - /number: 1 is also the number of weaving: no two categories share one, since apps tell categories apart by it',
+    'categories/weaving.json:',
+    '  - /icon: "yarn" is also the icon of knitting: no two categories share one, so a list of them tells each apart',
+    '  - /number: 1 is also the number of knitting: no two categories share one, since apps tell categories apart by it',
     '',
   ].join('\n'))
 })
 
-test('build/lists.json holds lists of values with their words, each country a two-letter code', () => {
-  const lists = json('build/lists.json')
-  assert.equal(run({ markets: [copy()], lists: { ...lists, countries: { ...lists.countries, es: 'Spain' } } }).stderr, 'build/lists.json:\n  - /countries/es is not a two-letter code, as ISO 3166-1 writes one\n')
-  assert.equal(run({ markets: [copy()], lists: { ...lists, Sizes: {} } }).stderr, 'build/lists.json:\n  - "Sizes" is not a list name: lowercase letters, digits and single hyphens\n  - /Sizes must be an object of one or more values, each with its words\n')
+test('lists.json holds lists of values with their words, each country a two-letter code', () => {
+  const lists = json('lists.json')
+  assert.equal(run({ categories: [copy()], lists: { ...lists, countries: { ...lists.countries, es: 'Spain' } } }).stderr, 'lists.json:\n  - /countries/es is not a two-letter code, as ISO 3166-1 writes one\n')
+  assert.equal(run({ categories: [copy()], lists: { ...lists, Sizes: {} } }).stderr, 'lists.json:\n  - "Sizes" is not a list name: lowercase letters, digits and single hyphens\n  - /Sizes must be an object of one or more values, each with its words\n')
 })
 
-test("the schema's pieces and units are the package's", () => {
-  const schema = json('build/market.schema.json')
+test("the schema's types and units are the package's", () => {
+  const schema = json('format/category.schema.json')
   schema.$defs.field.properties.unit.enum = UNITS.filter((unit) => unit !== 'hours')
   const units = UNITS.join(', ')
-  assert.equal(run({ markets: [copy()], schema }).stderr, `build/market.schema.json:\n  - its units (${units.replace(', hours', '')}) differ from the ones in src/markets.ts (${units})\n`)
+  assert.equal(run({ categories: [copy()], schema }).stderr, `format/category.schema.json:\n  - its units (${units.replace(', hours', '')}) differ from the ones in src/categories.ts (${units})\n`)
 })
 
 test('a shared list only grows: its values may gain words and new values, and none goes', () => {
-  const lists = json('build/lists.json')
-  // A beta market uses the list, so only the list's own rule is said.
+  const lists = json('lists.json')
+  // A beta category uses the list, so only the list's own rule is said.
   const beta = { ...copy(), status: 'beta' }
   const grown = { ...lists, languages: { ...lists.languages, es: 'Castilian', tlh: 'Klingon' }, sizes: { s: 'S' } }
-  assert.equal(run({ markets: [beta], lists: grown }, { markets: [beta] }).stderr, stale)
+  assert.equal(run({ categories: [beta], lists: grown }, { categories: [beta] }).stderr, stale)
   const { es: _es, ...languages } = lists.languages
   const { sizes: _sizes, ...without } = grown
-  assert.equal(run({ markets: [beta], lists: { ...lists, languages } }, { markets: [beta], lists: grown }).stderr, [
-    'build/lists.json:',
+  assert.equal(run({ categories: [beta], lists: { ...lists, languages } }, { categories: [beta], lists: grown }).stderr, [
+    'lists.json:',
     '  - /languages/es is gone, and on main: answers already given as es would stop fitting',
     '  - /languages/tlh is gone, and on main: answers already given as tlh would stop fitting',
     '  - /sizes is gone, and on main: answers already given from it would stop fitting',
     'A shared list only grows.',
     '',
   ].join('\n'))
-  assert.equal(run({ markets: [beta], lists: without }, { markets: [beta], lists: grown }).stderr.includes('/sizes is gone'), true)
+  assert.equal(run({ categories: [beta], lists: without }, { categories: [beta], lists: grown }).stderr.includes('/sizes is gone'), true)
 })
 
-test('a market new here starts as beta and takes the next number after the highest on main', () => {
+test('a category new here starts as beta and takes the next number after the highest on main', () => {
   const main = [copy(), { ...copy('weaving'), status: 'beta', number: 5 }]
   const fresh = (name: string, number: number, status = 'beta') => ({ ...copy(name), status, number })
-  assert.equal(run({ markets: [main[0], fresh('felting', 6), fresh('sewing', 7)] }, { markets: main }).stderr, stale)
-  assert.equal(run({ markets: [main[0], fresh('felting', 9)] }, { markets: main }).stderr, 'markets/felting.json:\n  - /number is 9, but a market new here takes the next number after the highest on main, 5: here 6\n')
-  assert.equal(run({ markets: [main[0], fresh('felting', 6, 'live')] }, { markets: main }).stderr, 'markets/felting.json:\n  - is new and live: a market starts as beta; live is a promise made after it has been tried\n')
+  assert.equal(run({ categories: [main[0], fresh('felting', 6), fresh('sewing', 7)] }, { categories: main }).stderr, stale)
+  assert.equal(run({ categories: [main[0], fresh('felting', 9)] }, { categories: main }).stderr, 'categories/felting.json:\n  - /number is 9, but a category new here takes the next number after the highest on main, 5: here 6\n')
+  assert.equal(run({ categories: [main[0], fresh('felting', 6, 'live')] }, { categories: main }).stderr, 'categories/felting.json:\n  - is new and live: a category starts as beta; live is a promise made after it has been tried\n')
 })
 
-test('a beta market renamed is a new market: it takes the next number, and its old name may go', () => {
+test('a beta category renamed is a new category: it takes the next number, and its old name may go', () => {
   const main = [copy(), { ...copy('goods'), status: 'beta' }]
   const renamed = (number: number) => ({ ...copy('goods-selling'), status: 'beta', number })
   const next = Math.max(...main.map((m) => m.number)) + 1
-  assert.equal(run({ markets: [main[0], renamed(next)] }, { markets: main }).stderr, stale)
-  assert.equal(run({ markets: [main[0], renamed(main[1].number)] }, { markets: main }).stderr, `markets/goods-selling.json:\n  - /number is ${main[1].number}, but a market new here takes the next number after the highest on main, ${next - 1}: here ${next}\n`)
+  assert.equal(run({ categories: [main[0], renamed(next)] }, { categories: main }).stderr, stale)
+  assert.equal(run({ categories: [main[0], renamed(main[1].number)] }, { categories: main }).stderr, `categories/goods-selling.json:\n  - /number is ${main[1].number}, but a category new here takes the next number after the highest on main, ${next - 1}: here ${next}\n`)
 })
 
-test("labels.json holds every label there has ever been: people first, then main's, then each new here, each market's by number", () => {
+test("labels.json holds every label there has ever been: people first, then main's, then each new here, each category's by number", () => {
   const knit = { ...copy(), status: 'beta' }
   const goods = { ...copy('goods'), status: 'beta' }
-  // With no labels yet: people, then each market's labels by number, not name, each one's roles in
+  // With no labels yet: people, then each category's labels by number, not name, each one's roles in
   // file order.
   assert.ok(knit.number < goods.number)
   const fresh = ['people', 'knitting/knitter', 'knitting/client', 'goods/knitter', 'goods/client']
-  assert.equal(run({ markets: [knit, goods] }).labels, labelsText(fresh))
-  assert.equal(run({ markets: [knit, goods] }, { markets: [knit, goods] }).labels, labelsText(fresh))
-  const main = { markets: [knit, goods], labels: fresh }
-  // A market renamed adds its labels after main's, and its old ones stay; a role new on an old market
+  assert.equal(run({ categories: [knit, goods] }).labels, labelsText(fresh))
+  assert.equal(run({ categories: [knit, goods] }, { categories: [knit, goods] }).labels, labelsText(fresh))
+  const main = { categories: [knit, goods], labels: fresh }
+  // A category renamed adds its labels after main's, and its old ones stay; a role new on an old category
   // comes after every label already there, in the order added.
   const renamed = { ...copy('goods-selling'), status: 'beta', number: Math.max(knit.number, goods.number) + 1 }
   const grown = { ...knit, roles: [...knit.roles, { role: 'shop', listings: 'offers' }] }
-  const ran = run({ markets: [grown, renamed], labels: fresh }, main)
+  const ran = run({ categories: [grown, renamed], labels: fresh }, main)
   assert.equal(ran.stderr, stale)
   assert.equal(ran.labels, labelsText([...fresh, 'knitting/shop', 'goods-selling/knitter', 'goods-selling/client']))
   // Current, it passes.
-  assert.equal(run({ markets: [knit, goods], labels: fresh }, main).stderr, directoryStale)
+  assert.equal(run({ categories: [knit, goods], labels: fresh }, main).stderr, directoryStale)
   // A label on main gone here fails, and is written back where it was; one only here, not on main and
-  // of no market here, is left out.
-  const lost = run({ markets: [knit], labels: ['people', 'knitting/knitter', 'knitting/client', 'goods/knitter', 'felting/knitter'] }, main)
+  // of no category here, is left out.
+  const lost = run({ categories: [knit], labels: ['people', 'knitting/knitter', 'knitting/client', 'goods/knitter', 'felting/knitter'] }, main)
   assert.equal(lost.stderr, `${directoryStale}labels.json:\n  - "goods/client" is gone, and on main: a label stays for good, or a reported profile with it could be left out\n${labelsStale}`)
   assert.equal(lost.labels, labelsText(fresh))
   // One that is no list, such as one left mid-merge, is only stale, and written again.
-  const merged = run({ markets: [knit, goods], labels: '<<<<<<< HEAD\n["people"]\n' }, main)
+  const merged = run({ categories: [knit, goods], labels: '<<<<<<< HEAD\n["people"]\n' }, main)
   assert.equal(merged.stderr, stale)
   assert.equal(merged.labels, labelsText(fresh))
   // With no copy of main, the labels here are kept, and each new one added.
   const kept = ['people', 'goods/knitter', 'knitting/knitter']
-  assert.equal(run({ markets: [knit], labels: kept }).labels, labelsText([...kept, 'knitting/client']))
+  assert.equal(run({ categories: [knit], labels: kept }).labels, labelsText([...kept, 'knitting/client']))
   // personal, People's label before it was renamed, is the one label on main that may go: people takes
   // its place, first.
-  const before = { markets: [knit, goods], labels: ['personal', ...fresh.slice(1)] }
+  const before = { categories: [knit, goods], labels: ['personal', ...fresh.slice(1)] }
   const moved = run(before, before)
   assert.equal(moved.stderr, stale)
   assert.equal(moved.labels, labelsText(fresh))
-  assert.equal(run({ markets: [knit, goods], labels: fresh }, before).stderr, directoryStale)
+  assert.equal(run({ categories: [knit, goods], labels: fresh }, before).stderr, directoryStale)
 })
 
-// Each case is a market of its own, named for the case, live on main unless it says otherwise, and
+// Each case is a category of its own, named for the case, live on main unless it says otherwise, and
 // changed here as the case says.
 
-test('a market live on main may grow, and change its suggestions in any way: each of these passes', () => {
-  const grown: { [name: string]: (market: any) => void } = {
+test('a category live on main may grow, and change its suggestions in any way: each of these passes', () => {
+  const grown: { [name: string]: (category: any) => void } = {
     'new-field': (m) => {
-      m.listing.colour = { piece: 'choice', values: ['red', 'blue'] }
-      m.review.warm = { piece: 'choice', values: ['yes', 'no'], when: { again: ['yes'] } }
+      m.listing.colour = { type: 'choice', values: ['red', 'blue'] }
+      m.review.warm = { type: 'choice', values: ['yes', 'no'], when: { again: ['yes'] } }
     },
     'new-value': (m) => m.listing.kind.values.push('shawl'),
     'new-hourly': (m) => (m.listing.deposit.hourly = true),
@@ -335,7 +335,7 @@ test('a market live on main may grow, and change its suggestions in any way: eac
       delete m.listing.size.when.wearer
       delete m.listing.area.when
     },
-    'own-list-to-shared': (m) => (m.listing.languages.values = Object.keys(json('build/lists.json').languages)),
+    'own-list-to-shared': (m) => (m.listing.languages.values = Object.keys(json('lists.json').languages)),
     'words': (m) => {
       m.summary = 'Knitters knit to measure.'
       delete m.description
@@ -356,35 +356,35 @@ test('a market live on main may grow, and change its suggestions in any way: eac
   }
   const main = Object.keys(grown).map((name) => copy(name))
   const here = Object.entries(grown).map(([name, change]) => {
-    const market = copy(name)
-    change(market)
-    return market
+    const category = copy(name)
+    change(category)
+    return category
   })
-  // The test market's languages are the shared list; on main, this copy held them as its own.
-  main[Object.keys(grown).indexOf('own-list-to-shared')]!.listing.languages.values = Object.keys(json('build/lists.json').languages)
+  // The test category's languages are the shared list; on main, this copy held them as its own.
+  main[Object.keys(grown).indexOf('own-list-to-shared')]!.listing.languages.values = Object.keys(json('lists.json').languages)
   here[Object.keys(grown).indexOf('own-list-to-shared')]!.listing.languages.values = 'languages'
   // Beta on main: it may become live, change in any way, or go.
   const plain = (name: string) => ({ name, summary: 'Knitters knit to order.', status: 'beta', number: numberOf(name), roles: [{ role: 'knitter', listings: 'offers' }], listing: {} })
   main.push({ ...copy('beta-to-live'), status: 'beta' }, { ...copy('beta-breaks'), status: 'beta' }, { ...copy('beta-gone'), status: 'beta' })
   here.push(copy('beta-to-live'), plain('beta-breaks'))
-  assert.equal(run({ markets: here }, { markets: main }).stderr, stale)
+  assert.equal(run({ categories: here }, { categories: main }).stderr, stale)
 })
 
-test('a market live on main only grows, on its rules: each of these fails, saying what broke and why', () => {
+test('a category live on main only grows, on its rules: each of these fails, saying what broke and why', () => {
   const posted = (kind: string, rest: string) => `${kind}s already posted ${rest} would stop fitting`
-  // A role is taken away from a market with no field kept for it, so only the role is said.
-  const plain = (name: string) => ({ ...copy(name), listing: { description: { piece: 'text' } }, preview: undefined, review: undefined })
-  const broken: [name: string, change: ((market: any) => void) | 'gone', messages: string[], from?: (name: string) => any][] = [
-    ['gone', 'gone', ['is gone: its profiles, and all they posted, would be left with no market']],
-    ['back-to-beta', (m) => (m.status = 'beta'), ['/status is beta: a live market never goes back']],
-    ['renumbered', (m) => (m.number += 1000), [`/number is ${numberOf('renumbered') + 1000}, and ${numberOf('renumbered')} on main: apps tell markets apart by it, so a live market keeps its own`]],
+  // A role is taken away from a category with no field kept for it, so only the role is said.
+  const plain = (name: string) => ({ ...copy(name), listing: { description: { type: 'text' } }, preview: undefined, review: undefined })
+  const broken: [name: string, change: ((category: any) => void) | 'gone', messages: string[], from?: (name: string) => any][] = [
+    ['gone', 'gone', ['is gone: its profiles, and all they posted, would be left with no category']],
+    ['back-to-beta', (m) => (m.status = 'beta'), ['/status is beta: a live category never goes back']],
+    ['renumbered', (m) => (m.number += 1000), [`/number is ${numberOf('renumbered') + 1000}, and ${numberOf('renumbered')} on main: apps tell categories apart by it, so a live category keeps its own`]],
     ['role-gone', (m) => m.roles.pop(), ['/roles: "client" is gone: every client profile would be left with no role'], plain],
     ['listings-swapped', (m) => (m.roles[1].listings = 'offers'), ["/roles: client's listings are offers, and requests on main: every client profile would change what it is"]],
     ['field-gone', (m) => {
       delete m.listing.yarns
       delete m.review.again
     }, [`/listing/yarns is gone: ${posted('listing', 'that hold yarns')}`, `/review/again is gone: ${posted('review', 'that hold again')}`]],
-    ['piece-changed', (m) => (m.listing.days = { piece: 'text' }), [`/listing/days/piece is text, and number on main: ${posted('listing', 'that hold days')}`]],
+    ['type-changed', (m) => (m.listing.days = { type: 'text' }), [`/listing/days/type is text, and number on main: ${posted('listing', 'that hold days')}`]],
     ['several-added', (m) => (m.listing.shop.several = true), [`/listing/shop takes several answers, and one answer on main: ${posted('listing', 'that hold shop')}`]],
     ['several-dropped', (m) => delete m.listing.wearer.several, [`/listing/wearer takes one answer, and several answers on main: ${posted('listing', 'that hold wearer')}`]],
     ['value-gone', (m) => {
@@ -392,9 +392,9 @@ test('a market live on main only grows, on its rules: each of these fails, sayin
       m.listing.languages.values = 'languages'
     }, [`/listing/kind/values: "hat" is gone: ${posted('listing', 'whose kind holds hat')}`, `/listing/languages/values: "xx" is gone: ${posted('listing', 'whose languages holds xx')}`], (name) => {
       // On main, its languages were a list of its own, with a value the shared list lacks.
-      const market = copy(name)
-      market.listing.languages.values = ['es', 'en', 'xx']
-      return market
+      const category = copy(name)
+      category.listing.languages.values = ['es', 'en', 'xx']
+      return category
     }],
     ['hourly-gone', (m) => {
       delete m.listing.price.hourly
@@ -429,40 +429,40 @@ test('a market live on main only grows, on its rules: each of these fails, sayin
   const main = broken.map(([name, , , from = copy]) => from(name))
   const here = broken.flatMap(([name, change, , from = copy]) => {
     if (change === 'gone') return []
-    const market = from(name)
-    change(market)
-    return [market]
+    const category = from(name)
+    change(category)
+    return [category]
   })
-  const ran = run({ markets: here }, { markets: main })
+  const ran = run({ categories: here }, { categories: main })
   const expected = [
-    ...broken.sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, , messages]) => `markets/${name}.json, live on main:\n${[...messages].sort().map((message) => `  - ${message}\n`).join('')}`),
+    ...broken.sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, , messages]) => `categories/${name}.json, live on main:\n${[...messages].sort().map((message) => `  - ${message}\n`).join('')}`),
     closing,
   ]
-  const sorted = (text: string) => text.split(/(?=^markets\/)/m).map((block) => block.split('\n').sort().join('\n'))
+  const sorted = (text: string) => text.split(/(?=^categories\/)/m).map((block) => block.split('\n').sort().join('\n'))
   assert.deepEqual(sorted(ran.stderr), sorted(expected.join('')))
   assert.equal(ran.status, 1)
 })
 
-test('with no copy of main, nothing is compared, and with one the check says how many markets are live there', () => {
-  const ran = run({ markets: [copy()] })
+test('with no copy of main, nothing is compared, and with one the check says how many categories are live there', () => {
+  const ran = run({ categories: [copy()] })
   assert.equal(ran.stderr, stale)
-  const dir = mkdtempSync(join(tmpdir(), 'markets-'))
-  const main = mkdtempSync(join(tmpdir(), 'markets-'))
+  const dir = mkdtempSync(join(tmpdir(), 'categories-'))
+  const main = mkdtempSync(join(tmpdir(), 'categories-'))
   try {
     for (const at of [dir, main]) {
-      for (const path of ['build', 'markets']) mkdirSync(join(at, path))
-      writeFileSync(join(at, 'build/lists.json'), JSON.stringify(json('build/lists.json')))
-      writeFileSync(join(at, 'markets/knitting.json'), JSON.stringify(knitting))
+      for (const path of ['format', 'categories']) mkdirSync(join(at, path))
+      writeFileSync(join(at, 'lists.json'), JSON.stringify(json('lists.json')))
+      writeFileSync(join(at, 'categories/knitting.json'), JSON.stringify(knitting))
     }
-    writeFileSync(join(dir, 'build/market.schema.json'), JSON.stringify(json('build/market.schema.json')))
-    writeFileSync(join(dir, 'build/icons.json'), JSON.stringify(json('build/icons.json')))
+    writeFileSync(join(dir, 'format/category.schema.json'), JSON.stringify(json('format/category.schema.json')))
+    writeFileSync(join(dir, 'format/icons.json'), JSON.stringify(json('format/icons.json')))
     writeFileSync(join(dir, 'directory.json'), ran.directory!)
     writeFileSync(join(dir, 'directory.md'), ran.md!)
     writeFileSync(join(dir, 'labels.json'), ran.labels!)
     const script = fileURLToPath(new URL('../scripts/check.ts', import.meta.url))
     const check = (...args: string[]) => spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', script, dir, ...args], { encoding: 'utf8' })
-    assert.equal(check().stdout, '1 market files: each passes, and directory.json, directory.md and labels.json are current\n')
-    assert.equal(check(main).stdout, '1 market files: each passes, and directory.json, directory.md and labels.json are current; 1 live on main, and each only grows\n')
+    assert.equal(check().stdout, '1 category files: each passes, and directory.json, directory.md and labels.json are current\n')
+    assert.equal(check(main).stdout, '1 category files: each passes, and directory.json, directory.md and labels.json are current; 1 live on main, and each only grows\n')
   } finally {
     for (const at of [dir, main]) rmSync(at, { recursive: true, force: true })
   }

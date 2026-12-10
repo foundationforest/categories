@@ -11,7 +11,7 @@
   ],
   "listing": {
     "description": {
-      "piece": "text",
+      "type": "text",
       "ask": {
         "label": "Description",
         "long": true,
@@ -22,13 +22,13 @@
       }
     },
     "jobs": {
-      "piece": "choice",
+      "type": "choice",
       "values": ["regular-cleaning", "deep-cleaning", "moving-out", "ironing", "laundry", "windows"],
       "several": true,
       "ask": { "label": "Jobs", "as": { "cleaner": { "question": "What do you do?" }, "client": { "question": "What needs doing?" } } }
     },
     "area": {
-      "piece": "place",
+      "type": "place",
       "ask": {
         "label": "Area",
         "as": {
@@ -38,13 +38,13 @@
       }
     },
     "days": {
-      "piece": "date",
+      "type": "date",
       "several": true,
       "roles": ["client"],
       "ask": { "label": "When", "question": "When should they come?", "start": { "way": "day", "hours": true } }
     },
     "price": {
-      "piece": "price",
+      "type": "price",
       "hourly": true,
       "ask": {
         "label": "Price",
@@ -55,7 +55,7 @@
       }
     },
     "supplies": {
-      "piece": "choice",
+      "type": "choice",
       "values": ["yes", "no"],
       "ask": {
         "as": {

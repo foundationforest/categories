@@ -11,7 +11,7 @@
   ],
   "listing": {
     "description": {
-      "piece": "text",
+      "type": "text",
       "ask": {
         "label": "Description",
         "long": true,
@@ -22,7 +22,7 @@
       }
     },
     "help": {
-      "piece": "choice",
+      "type": "choice",
       "values": ["cleanup", "food", "events", "nature", "animals", "translation", "writing", "design", "digital-work"],
       "several": true,
       "ask": {
@@ -39,13 +39,13 @@
       }
     },
     "mode": {
-      "piece": "choice",
+      "type": "choice",
       "values": ["in-person", "online"],
       "several": true,
       "ask": { "label": "Where", "as": { "organizer": { "question": "Is it online or in person?" }, "volunteer": { "question": "Online or in person?" } } }
     },
     "area": {
-      "piece": "place",
+      "type": "place",
       "when": { "mode": ["in-person"] },
       "ask": {
         "label": "Area",
@@ -56,26 +56,26 @@
       }
     },
     "days": {
-      "piece": "date",
+      "type": "date",
       "several": true,
       "roles": ["organizer"],
       "ask": { "label": "When", "question": "When is it?", "start": { "way": "day", "hours": true } }
     },
     "spots": {
-      "piece": "number",
+      "type": "number",
       "ask": {
         "label": "Volunteers",
         "as": { "organizer": { "question": "How many volunteers can come?", "hint": "Your limit, such as 30." }, "volunteer": { "question": "How many of you are coming?" } }
       }
     },
     "languages": {
-      "piece": "choice",
+      "type": "choice",
       "values": "languages",
       "several": true,
       "when": { "help": ["translation"] },
       "ask": { "label": "Languages", "as": { "organizer": { "question": "Which languages is it from and into?" }, "volunteer": { "question": "Which languages can you translate?" } } }
     },
-    "photos": { "piece": "photo", "several": true, "roles": ["organizer"], "ask": { "label": "Photos", "question": "Any photos of the place or past help?" } }
+    "photos": { "type": "photo", "several": true, "roles": ["organizer"], "ask": { "label": "Photos", "question": "Any photos of the place or past help?" } }
   },
   "preview": ["help", "mode", "area", "days", "photos"]
 }

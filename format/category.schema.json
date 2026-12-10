@@ -1,32 +1,32 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/foundationforest/markets/main/build/market.schema.json",
-  "title": "Market file",
-  "description": "One market, at markets/<name>.json: its name, its summary, whether it is live or beta, its icon, its number, its roles, and the fields of its listings and its reviews. Every key of a field but ask is a rule, checked against each entry; ask holds suggestions, which no entry is checked against. build/README.md says what each key holds; build/check.sh checks the rest of the rules.",
+  "$id": "https://raw.githubusercontent.com/foundationforest/categories/main/format/category.schema.json",
+  "title": "Category file",
+  "description": "One category, at categories/<name>.json: its name, its summary, whether it is live or beta, its icon, its number, its roles, and the fields of its listings and its reviews. Every key of a field but ask is a rule, checked against each entry; ask holds suggestions, which no entry is checked against. format/README.md says what each key holds; format/check.sh checks the rest of the rules.",
   "type": "object",
   "required": ["name", "summary", "status", "number", "roles", "listing"],
   "additionalProperties": false,
   "properties": {
-    "name": { "description": "The market's name, the first half of each of its labels, market/role.", "$ref": "#/$defs/word" },
+    "name": { "description": "The category's name, the first half of each of its labels, category/role.", "$ref": "#/$defs/word" },
     "summary": { "description": "What the dealing is, in one plain line of at most 80 characters.", "type": "string", "$ref": "#/$defs/line", "maxLength": 80 },
     "description": { "description": "A few plain sentences more, if wanted.", "$ref": "#/$defs/line" },
     "status": { "description": "live or beta.", "enum": ["live", "beta"] },
-    "icon": { "description": "The name of a Phosphor icon in build/icons.json, and no other market's.", "$ref": "#/$defs/word" },
-    "number": { "description": "A whole number from 1 that no other market holds.", "type": "integer", "minimum": 1 },
+    "icon": { "description": "The name of a Phosphor icon in format/icons.json, and no other category's.", "$ref": "#/$defs/word" },
+    "number": { "description": "A whole number from 1 that no other category holds.", "type": "integer", "minimum": 1 },
     "roles": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/role" } },
     "listing": {
-      "description": "The fields of a listing here, by name. description is one text, price one price and spots one number with no unit, when a market has them; never title or contact, which every listing may hold.",
+      "description": "The fields of a listing here, by name. description is one text, price one price and spots one number with no unit, when a category has them; never title or contact, which every listing may hold.",
       "$ref": "#/$defs/fields",
       "type": "object",
       "properties": {
-        "description": { "type": "object", "properties": { "piece": { "const": "text" } }, "not": { "required": ["several"] } },
-        "price": { "type": "object", "properties": { "piece": { "const": "price" } } },
-        "spots": { "type": "object", "properties": { "piece": { "const": "number" } }, "allOf": [{ "not": { "required": ["several"] } }, { "not": { "required": ["unit"] } }] }
+        "description": { "type": "object", "properties": { "type": { "const": "text" } }, "not": { "required": ["several"] } },
+        "price": { "type": "object", "properties": { "type": { "const": "price" } } },
+        "spots": { "type": "object", "properties": { "type": { "const": "number" } }, "allOf": [{ "not": { "required": ["several"] } }, { "not": { "required": ["unit"] } }] }
       },
       "propertyNames": { "not": { "enum": ["title", "contact"] } }
     },
     "preview": {
-      "description": "The listing fields that matter first after title and description, which always come first, most needed first. Left out: price, then the place fields, of those the market has.",
+      "description": "The listing fields that matter first after title and description, which always come first, most needed first. Left out: price, then the place fields, of those the category has.",
       "type": "array",
       "minItems": 1,
       "uniqueItems": true,
@@ -58,10 +58,10 @@
     },
     "field": {
       "type": "object",
-      "required": ["piece"],
+      "required": ["type"],
       "additionalProperties": false,
       "properties": {
-        "piece": { "enum": ["text", "choice", "number", "price", "place", "date", "photo", "link"] },
+        "type": { "enum": ["text", "choice", "number", "price", "place", "date", "photo", "link"] },
         "several": {
           "description": "The field takes a list of answers, each different: true for every role, or from the roles listed. Left out: one answer.",
           "oneOf": [{ "const": true }, { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/word" } }]
@@ -74,7 +74,7 @@
           "additionalProperties": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/line" } }
         },
         "values": {
-          "description": "For a choice: its own list, or the name of a shared list in build/lists.json.",
+          "description": "For a choice: its own list, or the name of a shared list in lists.json.",
           "oneOf": [
             { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/line" } },
             { "$ref": "#/$defs/word" }
@@ -85,14 +85,14 @@
         "ask": { "$ref": "#/$defs/ask" }
       },
       "allOf": [
-        { "if": { "required": ["piece"], "properties": { "piece": { "const": "choice" } } }, "then": { "required": ["values"] }, "else": { "not": { "required": ["values"] } } },
-        { "if": { "required": ["piece"], "properties": { "piece": { "const": "number" } } }, "else": { "not": { "required": ["unit"] } } },
-        { "if": { "required": ["piece"], "properties": { "piece": { "const": "price" } } }, "else": { "not": { "required": ["hourly"] } } },
-        { "if": { "required": ["piece"], "properties": { "piece": { "const": "price" } } }, "then": { "not": { "required": ["several"] } } }
+        { "if": { "required": ["type"], "properties": { "type": { "const": "choice" } } }, "then": { "required": ["values"] }, "else": { "not": { "required": ["values"] } } },
+        { "if": { "required": ["type"], "properties": { "type": { "const": "number" } } }, "else": { "not": { "required": ["unit"] } } },
+        { "if": { "required": ["type"], "properties": { "type": { "const": "price" } } }, "else": { "not": { "required": ["hourly"] } } },
+        { "if": { "required": ["type"], "properties": { "type": { "const": "price" } } }, "then": { "not": { "required": ["several"] } } }
       ]
     },
     "ask": {
-      "description": "Suggestions: how to ask for the field. No entry is checked against them, any program may ignore them, and they may change at any time, even in a live market.",
+      "description": "Suggestions: how to ask for the field. No entry is checked against them, any program may ignore them, and they may change at any time, even in a live category.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -117,7 +117,7 @@
       }
     },
     "start": {
-      "description": "Where the input opens: a place's radiusKm, a date's way and whether it asks clock times, a number as a range, a price per hour. Each key left out: the field's, else the piece's own.",
+      "description": "Where the input opens: a place's radiusKm, a date's way and whether it asks clock times, a number as a range, a price per hour. Each key left out: the field's, else the type's own.",
       "type": "object",
       "minProperties": 1,
       "additionalProperties": false,
