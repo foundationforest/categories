@@ -227,8 +227,9 @@ by what the verifier says of its facts.
 
 A category starts as beta, and may change in any way. Once live, it never goes back, and only grows:
 what was posted in it keeps fitting, and every profile stays what it is. `check.sh` fails on any
-change to a category file against main that breaks this; nothing yet checks the types. A live
-category that must break becomes a new category, with a new name.
+change to a category file against main that breaks this; nothing yet holds the eight types' own
+rules, which live in the package's code, to only growing. A live category that must break becomes a
+new category, with a new name.
 
 ## From a program
 

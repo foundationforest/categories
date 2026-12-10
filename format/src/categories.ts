@@ -9,8 +9,8 @@
 // eval. Time zones are read through Intl, which every runtime has.
 
 /** The eight types: the questions any listing can answer. A field is one type with a name. */
-export const TYPES = ['text', 'choice', 'number', 'price', 'place', 'date', 'photo', 'link'] as const
-export type Type = (typeof TYPES)[number]
+export const FIELD_TYPES = ['text', 'choice', 'number', 'price', 'place', 'date', 'photo', 'link'] as const
+export type FieldType = (typeof FIELD_TYPES)[number]
 
 /** The units a number field may name: measures a program could convert. A count names none. */
 export const UNITS = ['minutes', 'hours', 'days', 'years', 'centimetres', 'square-metres'] as const
@@ -36,7 +36,7 @@ export type Ask = Words & {
 
 /** A field: one type with a name. Every key but ask is a rule, checked against each entry. */
 export type Field = {
-  type: Type
+  type: FieldType
   /** A list of answers: from every role, or only from the roles it names. */
   several?: true | string[]
   roles?: string[]
@@ -757,7 +757,7 @@ const readDate = (v: DateValue, today: number, full: boolean): string => {
 
 // Question 4: what does a category ask a role? Each type's own start, where its input opens.
 // A price opens as a total, for the whole deal.
-const OWN_START: { [type in Type]?: Start } = { place: { radiusKm: 5 }, date: { way: 'day', hours: false }, number: { range: false }, price: {} }
+const OWN_START: { [type in FieldType]?: Start } = { place: { radiusKm: 5 }, date: { way: 'day', hours: false }, number: { range: false }, price: {} }
 
 /** The categories in `files`. */
 export function fromFiles({ directory, labels, lists, categories: given }: Files): Categories {

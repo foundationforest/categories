@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
 import { Ajv2020, type ErrorObject } from 'ajv/dist/2020.js'
-import { HANDSHAKE, PEOPLE, SHARED, TYPES, UNITS, WAYS, type People } from '../src/categories.ts'
+import { FIELD_TYPES, HANDSHAKE, PEOPLE, SHARED, UNITS, WAYS, type People } from '../src/categories.ts'
 
 // The checkout to check: this one, or the one its first argument names, as the tests do. The second
 // names a copy of main's categories/, lists.json and labels.json to compare with, as check.sh makes
@@ -81,7 +81,7 @@ const agree = (what: string, schemaList: unknown, packageList: readonly string[]
     report('format/category.schema.json', `its ${what} (${list(schemaList).join(', ')}) differ from the ones in src/categories.ts (${packageList.join(', ')})`)
   }
 }
-agree('types', schema.$defs?.field?.properties?.type?.enum, TYPES)
+agree('types', schema.$defs?.field?.properties?.type?.enum, FIELD_TYPES)
 agree('units', schema.$defs?.field?.properties?.unit?.enum, UNITS)
 agree('ways', schema.$defs?.start?.properties?.way?.enum, WAYS)
 agree('names a listing field may not take', schema.properties?.listing?.propertyNames?.not?.enum, Object.keys(SHARED.listing))

@@ -41,11 +41,11 @@ for legal text only. Plain words, no em-dashes.
 - A live category only grows, on its rules: `format/check.sh` fails on any change that would stop a
   listing or review already posted from fitting, or change what a profile is, and a live category
   that must break becomes a new category, with a new name. Its suggestions may change at any time. A
-  shared list in `lists.json` only grows too. Nothing yet holds the types themselves to only
-  growing, since `build/types.json` went: a check for that is needed before the first category goes
-  live. A beta category may change in any way, and a pull request that breaks one still says so at
-  its top, plainly: which entries stop fitting until they are posted again, and who must follow, in
-  order: services first, then the app.
+  shared list in `lists.json` only grows too. Nothing yet holds the eight types' own rules, which
+  live in the package's code, to only growing, since `build/types.json` went: a check for that is
+  needed before the first category goes live. A beta category may change in any way, and a pull
+  request that breaks one still says so at its top, plainly: which entries stop fitting until they
+  are posted again, and who must follow, in order: services first, then the app.
 - A session never opens a pull request or acts in another repo, even to protect something live: it
   flags it and waits.
 - Run `format/check.sh` before you push. It writes `directory.json` and `directory.md` from

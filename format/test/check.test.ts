@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { TYPES, UNITS } from '../src/categories.ts'
+import { FIELD_TYPES, UNITS } from '../src/categories.ts'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 const json = (path: string) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'))
@@ -112,7 +112,7 @@ test('a category says its summary, whether it is live or beta, and its number', 
 })
 
 test('each field is one of the eight types, and each rule is kept to the types it fits', () => {
-  assert.equal(said((m) => (m.listing.yarns.type = 'words')), of(`/listing/yarns/type must be one of ${TYPES.map((p) => JSON.stringify(p)).join(', ')}`))
+  assert.equal(said((m) => (m.listing.yarns.type = 'words')), of(`/listing/yarns/type must be one of ${FIELD_TYPES.map((p) => JSON.stringify(p)).join(', ')}`))
   assert.equal(said((m) => delete m.listing.yarns.type), of('/listing/yarns: "type" is missing'))
   assert.equal(said((m) => (m.listing.yarns.description = 'The yarns.')), of('/listing/yarns: unknown key "description"'))
   assert.equal(said((m) => delete m.listing.kind.values), of('/listing/kind: "values" is missing'))

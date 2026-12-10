@@ -766,7 +766,7 @@ test("labelOf and valuesOf give a choice's values and how each reads, as ask's c
   assert.deepEqual(valuesOf({ type: 'text' }, lists), [])
 })
 
-test('the shared fields are types, a name in words reads as people write it, and every shared field has a label', () => {
+test('a name in words reads as people write it, and every shared field has a label', () => {
   for (const fields of Object.values(SHARED)) for (const field of Object.values(fields)) assert.ok(field.ask?.label)
   assert.equal(nameWords('footLength'), 'Foot length')
   assert.equal(nameWords('taughtIn'), 'Taught in')
