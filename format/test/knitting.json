@@ -11,35 +11,35 @@
   ],
   "listing": {
     "description": {
-      "piece": "text",
+      "type": "text",
       "ask": { "label": "About", "long": true, "as": { "knitter": { "question": "What do you knit, and how?" }, "client": { "question": "What would you like knitted?" } } }
     },
     "kind": {
-      "piece": "choice",
+      "type": "choice",
       "values": ["jumper", "cardigan", "scarf", "hat", "socks"],
       "several": true,
       "ask": { "label": "Kind", "as": { "knitter": { "question": "What do you knit?" }, "client": { "question": "What would you like knitted?" } } }
     },
-    "wearer": { "piece": "choice", "values": ["women", "men", "children"], "several": true, "ask": { "label": "For", "question": "Who is it for?", "labels": { "children": "children and babies" } } },
+    "wearer": { "type": "choice", "values": ["women", "men", "children"], "several": true, "ask": { "label": "For", "question": "Who is it for?", "labels": { "children": "children and babies" } } },
     "size": {
-      "piece": "choice",
+      "type": "choice",
       "values": ["xs", "s", "m", "l", "xl"],
       "several": ["knitter"],
       "when": { "wearer": ["women", "men"], "kind": ["jumper", "cardigan"] },
       "ask": { "label": "Size", "question": "Which sizes?", "labels": { "xs": "XS", "s": "S", "m": "M", "l": "L", "xl": "XL" } }
     },
     "age": {
-      "piece": "number",
+      "type": "number",
       "unit": "years",
       "several": true,
       "when": { "wearer": ["children"] },
       "ask": { "label": "Age", "question": "How old is the child?", "as": { "knitter": { "question": "Which ages do you knit for?", "start": { "range": true } } } }
     },
-    "chest": { "piece": "number", "unit": "centimetres", "when": { "kind": ["jumper", "cardigan"] }, "ask": { "label": "Chest", "question": "How big is the wearer's chest?", "hint": "Round its widest part, in centimetres." } },
-    "footLength": { "piece": "number", "unit": "centimetres", "when": { "kind": ["socks"] } },
-    "yarns": { "piece": "text", "several": true, "ask": { "label": "Yarns", "hint": "Such as merino, alpaca or cotton." } },
+    "chest": { "type": "number", "unit": "centimetres", "when": { "kind": ["jumper", "cardigan"] }, "ask": { "label": "Chest", "question": "How big is the wearer's chest?", "hint": "Round its widest part, in centimetres." } },
+    "footLength": { "type": "number", "unit": "centimetres", "when": { "kind": ["socks"] } },
+    "yarns": { "type": "text", "several": true, "ask": { "label": "Yarns", "hint": "Such as merino, alpaca or cotton." } },
     "price": {
-      "piece": "price",
+      "type": "price",
       "hourly": true,
       "ask": {
         "label": "Price",
@@ -49,13 +49,13 @@
         }
       }
     },
-    "deposit": { "piece": "price", "roles": ["knitter"], "ask": { "label": "Deposit", "question": "What do you ask for before you start?" } },
-    "spots": { "piece": "number", "roles": ["knitter"], "ask": { "label": "Orders at once", "question": "How many orders can you take at once?", "hint": "0 when you are full." } },
-    "days": { "piece": "number", "unit": "days", "roles": ["knitter"], "ask": { "label": "Days to knit", "question": "How many days does an order take?", "start": { "range": true } } },
-    "due": { "piece": "date", "roles": ["client"], "ask": { "label": "Needed by", "question": "When do you need it by?" } },
-    "handover": { "piece": "choice", "values": ["in-person", "shipped"], "several": true, "ask": { "label": "Handover", "question": "How is it handed over?" } },
+    "deposit": { "type": "price", "roles": ["knitter"], "ask": { "label": "Deposit", "question": "What do you ask for before you start?" } },
+    "spots": { "type": "number", "roles": ["knitter"], "ask": { "label": "Orders at once", "question": "How many orders can you take at once?", "hint": "0 when you are full." } },
+    "days": { "type": "number", "unit": "days", "roles": ["knitter"], "ask": { "label": "Days to knit", "question": "How many days does an order take?", "start": { "range": true } } },
+    "due": { "type": "date", "roles": ["client"], "ask": { "label": "Needed by", "question": "When do you need it by?" } },
+    "handover": { "type": "choice", "values": ["in-person", "shipped"], "several": true, "ask": { "label": "Handover", "question": "How is it handed over?" } },
     "area": {
-      "piece": "place",
+      "type": "place",
       "when": { "handover": ["in-person"] },
       "ask": {
         "label": "Area",
@@ -66,21 +66,21 @@
       }
     },
     "meet": {
-      "piece": "date",
+      "type": "date",
       "several": true,
       "when": { "handover": ["in-person"] },
       "ask": { "label": "Free to meet", "question": "When are you free to meet?", "start": { "way": "from-to", "hours": true }, "as": { "client": { "start": { "way": "day" } } } }
     },
-    "shipsTo": { "piece": "choice", "values": "countries", "several": true, "roles": ["knitter"], "when": { "handover": ["shipped"] }, "ask": { "label": "Ships to", "question": "Where do you ship to?" } },
-    "languages": { "piece": "choice", "values": "languages", "several": true, "ask": { "label": "Languages", "question": "Which languages do you speak?" } },
-    "photos": { "piece": "photo", "several": true, "roles": ["knitter"], "ask": { "label": "Photos", "question": "Photos of work you have done" } },
-    "shop": { "piece": "link", "roles": ["knitter"], "ask": { "label": "Shop", "question": "Where can people see more of your work?" } }
+    "shipsTo": { "type": "choice", "values": "countries", "several": true, "roles": ["knitter"], "when": { "handover": ["shipped"] }, "ask": { "label": "Ships to", "question": "Where do you ship to?" } },
+    "languages": { "type": "choice", "values": "languages", "several": true, "ask": { "label": "Languages", "question": "Which languages do you speak?" } },
+    "photos": { "type": "photo", "several": true, "roles": ["knitter"], "ask": { "label": "Photos", "question": "Photos of work you have done" } },
+    "shop": { "type": "link", "roles": ["knitter"], "ask": { "label": "Shop", "question": "Where can people see more of your work?" } }
   },
   "preview": ["kind", "photos", "price"],
   "review": {
-    "onTime": { "piece": "choice", "values": ["yes", "no"], "roles": ["knitter"], "ask": { "label": "On time", "question": "Did it come by the day agreed?" } },
-    "daysLate": { "piece": "number", "unit": "days", "roles": ["knitter"], "when": { "onTime": ["no"] }, "ask": { "label": "Days late", "question": "How many days late did it come?" } },
-    "paid": { "piece": "choice", "values": ["yes", "no"], "roles": ["client"], "ask": { "question": "Did they pay as agreed?" } },
-    "again": { "piece": "choice", "values": ["yes", "no"] }
+    "onTime": { "type": "choice", "values": ["yes", "no"], "roles": ["knitter"], "ask": { "label": "On time", "question": "Did it come by the day agreed?" } },
+    "daysLate": { "type": "number", "unit": "days", "roles": ["knitter"], "when": { "onTime": ["no"] }, "ask": { "label": "Days late", "question": "How many days late did it come?" } },
+    "paid": { "type": "choice", "values": ["yes", "no"], "roles": ["client"], "ask": { "question": "Did they pay as agreed?" } },
+    "again": { "type": "choice", "values": ["yes", "no"] }
   }
 }

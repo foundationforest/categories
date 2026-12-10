@@ -11,7 +11,7 @@
   ],
   "listing": {
     "description": {
-      "piece": "text",
+      "type": "text",
       "ask": {
         "label": "Description",
         "long": true,
@@ -22,7 +22,7 @@
       }
     },
     "jobs": {
-      "piece": "choice",
+      "type": "choice",
       "values": ["mowing", "hedges", "pruning", "weeding", "planting", "leaves", "watering", "clearing", "waste-removal"],
       "several": true,
       "ask": {
@@ -32,7 +32,7 @@
       }
     },
     "area": {
-      "piece": "place",
+      "type": "place",
       "ask": {
         "label": "Area",
         "as": {
@@ -42,13 +42,13 @@
       }
     },
     "days": {
-      "piece": "date",
+      "type": "date",
       "several": true,
       "roles": ["client"],
       "ask": { "label": "When", "question": "When should they come?", "start": { "way": "day", "hours": true } }
     },
     "price": {
-      "piece": "price",
+      "type": "price",
       "hourly": true,
       "ask": {
         "label": "Price",
@@ -59,12 +59,12 @@
       }
     },
     "photos": {
-      "piece": "photo",
+      "type": "photo",
       "several": true,
       "ask": { "label": "Photos", "as": { "gardener": { "question": "Any photos of your work?" }, "client": { "question": "Any photos of the garden?" } } }
     },
     "tools": {
-      "piece": "choice",
+      "type": "choice",
       "values": ["yes", "no"],
       "ask": {
         "hint": "Such as a mower.",

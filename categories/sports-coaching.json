@@ -11,7 +11,7 @@
   ],
   "listing": {
     "description": {
-      "piece": "text",
+      "type": "text",
       "ask": {
         "label": "Description",
         "long": true,
@@ -22,7 +22,7 @@
       }
     },
     "sports": {
-      "piece": "choice",
+      "type": "choice",
       "values": [
         "tennis",
         "padel",
@@ -65,13 +65,13 @@
       }
     },
     "levels": {
-      "piece": "choice",
+      "type": "choice",
       "values": ["beginner", "intermediate", "advanced", "competitive"],
       "several": true,
       "ask": { "label": "Level", "as": { "coach": { "question": "Which levels do you coach?" }, "student": { "question": "What level is it for?" } } }
     },
     "ages": {
-      "piece": "choice",
+      "type": "choice",
       "values": ["children", "teens", "adults"],
       "several": true,
       "ask": {
@@ -81,13 +81,13 @@
       }
     },
     "mode": {
-      "piece": "choice",
+      "type": "choice",
       "values": ["in-person", "online"],
       "several": true,
       "ask": { "label": "Where", "as": { "coach": { "question": "Do you coach online or in person?" }, "student": { "question": "Online or in person?" } } }
     },
     "area": {
-      "piece": "place",
+      "type": "place",
       "when": { "mode": ["in-person"] },
       "ask": {
         "label": "Area",
@@ -98,7 +98,7 @@
       }
     },
     "price": {
-      "piece": "price",
+      "type": "price",
       "hourly": true,
       "ask": {
         "label": "Price",
@@ -110,7 +110,7 @@
       }
     },
     "days": {
-      "piece": "date",
+      "type": "date",
       "several": true,
       "roles": ["coach"],
       "ask": {
@@ -121,7 +121,7 @@
       }
     },
     "spots": {
-      "piece": "number",
+      "type": "number",
       "ask": {
         "label": "Learners",
         "as": { "coach": { "question": "How many learners can join a session?", "hint": "Your limit, such as 1 for one on one." }, "student": { "question": "How many learners?" } }

@@ -11,7 +11,7 @@
   ],
   "listing": {
     "description": {
-      "piece": "text",
+      "type": "text",
       "ask": {
         "label": "Description",
         "long": true,
@@ -21,25 +21,25 @@
         }
       }
     },
-    "photos": { "piece": "photo", "several": true, "roles": ["seller"], "ask": { "label": "Photos", "question": "Any photos of it?" } },
-    "category": {
-      "piece": "choice",
+    "photos": { "type": "photo", "several": true, "roles": ["seller"], "ask": { "label": "Photos", "question": "Any photos of it?" } },
+    "department": {
+      "type": "choice",
       "values": ["clothing", "electronics", "home", "garden", "sports", "books", "kids"],
       "ask": {
-        "label": "Category",
-        "question": "Which category?",
+        "label": "Department",
+        "question": "Which department?",
         "hint": "Children's clothes and shoes are clothing. Leave it out when none fits.",
         "labels": { "home": "home, furniture and appliances", "garden": "garden and tools", "sports": "sports and bikes", "books": "books, music and games", "kids": "kids and baby" }
       }
     },
     "kind": {
-      "piece": "choice",
+      "type": "choice",
       "values": ["clothes", "shoes", "accessories"],
-      "when": { "category": ["clothing"] },
+      "when": { "department": ["clothing"] },
       "ask": { "label": "Kind", "question": "Clothes, shoes or accessories?", "labels": { "accessories": "bags and accessories" } }
     },
     "condition": {
-      "piece": "choice",
+      "type": "choice",
       "values": ["new", "like-new", "good", "fair", "for-parts"],
       "several": ["buyer"],
       "ask": {
@@ -49,7 +49,7 @@
       }
     },
     "price": {
-      "piece": "price",
+      "type": "price",
       "ask": {
         "label": "Price",
         "as": {
@@ -59,14 +59,14 @@
       }
     },
     "wearer": {
-      "piece": "choice",
+      "type": "choice",
       "values": ["women", "men", "children"],
       "several": true,
       "when": { "kind": ["clothes", "shoes"] },
       "ask": { "label": "Made for", "as": { "seller": { "question": "Who is it made for?" }, "buyer": { "question": "Who is it for?" } } }
     },
     "size": {
-      "piece": "choice",
+      "type": "choice",
       "values": ["xxs", "xs", "s", "m", "l", "xl", "xxl", "3xl", "4xl", "one-size"],
       "several": ["buyer"],
       "when": { "kind": ["clothes"] },
@@ -77,7 +77,7 @@
       }
     },
     "age": {
-      "piece": "choice",
+      "type": "choice",
       "values": ["0-3m", "3-6m", "6-9m", "9-12m", "12-18m", "18-24m", "2-3y", "3-4y", "4-5y", "5-6y", "6-7y", "7-8y", "8-9y", "9-10y", "10-11y", "11-12y", "12-13y", "13-14y", "14-15y", "15-16y"],
       "several": ["buyer"],
       "when": { "kind": ["clothes"], "wearer": ["children"] },
@@ -109,7 +109,7 @@
       }
     },
     "footLength": {
-      "piece": "number",
+      "type": "number",
       "unit": "centimetres",
       "when": { "kind": ["shoes"] },
       "ask": {
@@ -118,9 +118,9 @@
         "as": { "seller": { "question": "What foot length is it for?" }, "buyer": { "question": "Which foot lengths?", "start": { "range": true } } }
       }
     },
-    "delivery": { "piece": "choice", "values": ["in-person", "shipped"], "several": true, "ask": { "label": "Delivery", "question": "In person or shipped?" } },
+    "delivery": { "type": "choice", "values": ["in-person", "shipped"], "several": true, "ask": { "label": "Delivery", "question": "In person or shipped?" } },
     "area": {
-      "piece": "place",
+      "type": "place",
       "when": { "delivery": ["in-person"] },
       "ask": {
         "label": "Area",
@@ -129,7 +129,7 @@
       }
     },
     "shipTo": {
-      "piece": "choice",
+      "type": "choice",
       "values": "countries",
       "several": true,
       "when": { "delivery": ["shipped"] },
@@ -139,5 +139,5 @@
       }
     }
   },
-  "preview": ["photos", "category", "kind", "condition", "price", "wearer", "size", "age", "footLength", "area"]
+  "preview": ["photos", "department", "kind", "condition", "price", "wearer", "size", "age", "footLength", "area"]
 }

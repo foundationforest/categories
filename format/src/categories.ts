@@ -1,16 +1,16 @@
-// The markets from their files, given as data, and four answers (build/README.md says each one):
+// The categories from their files, given as data, and four answers (format/README.md says each one):
 //   1. checkEntry: does this entry fit?
 //   2. match: do these two answers of one field match?
 //   3. read: how does this answer read, in plain English? A helper, not part of the standard.
-//   4. ask: what does this market ask this role?
-// And one that needs no market, checkConnect: is this message a connect message?
+//   4. ask: what does this category ask this role?
+// And one that needs no category, checkConnect: is this message a connect message?
 // Both entries use it: index.ts reads the files from a checkout, browser.ts takes them from a page. It
 // imports nothing and makes no code from strings, so it runs where a content security policy forbids
 // eval. Time zones are read through Intl, which every runtime has.
 
-/** The eight pieces: the questions any listing can answer. A field is one piece with a name. */
-export const PIECES = ['text', 'choice', 'number', 'price', 'place', 'date', 'photo', 'link'] as const
-export type Piece = (typeof PIECES)[number]
+/** The eight types: the questions any listing can answer. A field is one type with a name. */
+export const TYPES = ['text', 'choice', 'number', 'price', 'place', 'date', 'photo', 'link'] as const
+export type Type = (typeof TYPES)[number]
 
 /** The units a number field may name: measures a program could convert. A count names none. */
 export const UNITS = ['minutes', 'hours', 'days', 'years', 'centimetres', 'square-metres'] as const
@@ -34,14 +34,14 @@ export type Ask = Words & {
   labels?: { [value: string]: string }
 }
 
-/** A field: one piece with a name. Every key but ask is a rule, checked against each entry. */
+/** A field: one type with a name. Every key but ask is a rule, checked against each entry. */
 export type Field = {
-  piece: Piece
+  type: Type
   /** A list of answers: from every role, or only from the roles it names. */
   several?: true | string[]
   roles?: string[]
   when?: { [field: string]: string[] }
-  /** For a choice: its own list, or the name of a shared list in build/lists.json. */
+  /** For a choice: its own list, or the name of a shared list in lists.json. */
   values?: string[] | string
   unit?: Unit
   /** For a price: it may be per hour. Left out: always for the whole deal. */
@@ -52,11 +52,11 @@ export type Fields = { [name: string]: Field }
 export type Role = { role: string; listings: 'offers' | 'requests' }
 /**
  * Live: needs no payment between people yet, is polished, and from now on only grows, on its rules.
- * Beta: works, at your own risk, and may still change in any way. A market goes from beta to live, never back.
+ * Beta: works, at your own risk, and may still change in any way. A category goes from beta to live, never back.
  */
 export type Status = 'live' | 'beta'
-/** A market file, markets/<name>.json, as build/market.schema.json defines it. */
-export type Market = {
+/** A category file, categories/<name>.json, as format/category.schema.json defines it. */
+export type Category = {
   name: string
   summary: string
   description?: string
@@ -69,38 +69,38 @@ export type Market = {
   review?: Fields
 }
 /**
- * People's label: one word, no role and no slash, so no market's label, `<market>/<role>`, is ever it.
- * People is each person's one profile in no market, where they connect with people they know: trust is
+ * People's label: one word, no role and no slash, so no category's label, `<category>/<role>`, is ever it.
+ * People is each person's one profile in no category, where they connect with people they know: trust is
  * about a person, not a role, so it lives here. It holds connections, vouches and reports, and nothing else.
  */
 export const PEOPLE = 'people'
 /** People as the directory holds it: its name and its words. */
 export type People = { name: typeof PEOPLE; summary: string; description: string }
-/** directory.json: People, and every market, with what a list of markets shows. */
-export type Directory = { people: People; markets: Array<Pick<Market, 'name' | 'summary' | 'description' | 'status' | 'icon' | 'number' | 'roles'>> }
-/** build/lists.json: each shared list by name, each value with its English words. */
+/** directory.json: People, and every category, with what a list of categories shows. */
+export type Directory = { people: People; categories: Array<Pick<Category, 'name' | 'summary' | 'description' | 'status' | 'icon' | 'number' | 'roles'>> }
+/** lists.json: each shared list by name, each value with its English words. */
 export type Lists = { [list: string]: { [value: string]: string } }
 /**
- * The files the markets are read from: directory.json, labels.json, build/lists.json, and each market
+ * The files the categories are read from: directory.json, labels.json, lists.json, and each category
  * file the directory lists.
  */
-export type Files = { directory: Directory; labels: string[]; lists: Lists; markets: Market[] }
+export type Files = { directory: Directory; labels: string[]; lists: Lists; categories: Category[] }
 
 const KINDS = ['listing', 'review', 'vouch', 'report', 'connection'] as const
 /** The kinds of entry, each at `<kind>/<id>` in a profile's folder. */
 export type Kind = (typeof KINDS)[number]
-/** The kinds that fit only in a market profile, each with why. */
-const MARKET_ONLY: { [kind in Kind]?: string } = {
-  listing: 'a listing fits only in a market profile: it offers or requests as a role in a market',
-  review: 'a review fits only in a market profile: ratings stay in a market, and are about skill',
+/** The kinds that fit only in a category profile, each with why. */
+const CATEGORY_ONLY: { [kind in Kind]?: string } = {
+  listing: 'a listing fits only in a category profile: it offers or requests as a role in a category',
+  review: 'a review fits only in a category profile: ratings stay in a category, and are about skill',
 }
 /** The kinds that fit only in People, each with why. */
 const PEOPLE_ONLY: { [kind in Kind]?: string } = {
-  vouch: 'a vouch fits only in People: trust is about a person, not a role in a market',
-  connection: 'a connection fits only in People: trust is about a person, not a role in a market',
+  vouch: 'a vouch fits only in People: trust is about a person, not a role in a category',
+  connection: 'a connection fits only in People: trust is about a person, not a role in a category',
 }
 
-/** The name a review or a report carries its handshake by: never a field, so no form asks it, and no market's review field takes it. */
+/** The name a review or a report carries its handshake by: never a field, so no form asks it, and no category's review field takes it. */
 export const HANDSHAKE = 'handshake'
 const HANDSHAKEN: readonly Kind[] = ['review', 'report']
 /** A tap's body: the one spelling that says a message is a handshake, and nothing more. */
@@ -132,7 +132,7 @@ export type ConnectMessage = {
 const MESSAGE_KEYS = ['from', 'to', 'host', 'time', 'body', 'sig']
 const CONNECT_KEYS = ['connect', 'name', 'proof']
 
-// How each piece is written, for programs that type their answers.
+// How each type is written, for TypeScript programs.
 /** One number as decimal text, or from one to another, either end left out for no limit. */
 export type NumberValue = string | { from?: string; to?: string }
 /** A price: one amount, for the whole deal, or per hour where its field is hourly. In a listing that may hold spots, for one spot. */
@@ -150,37 +150,37 @@ export type DateValue = ({ on: string } | { every: Weekday[]; from?: string; to?
 const SPOTS = 'spots'
 
 /**
- * The fields each kind holds in every market, beyond its market's: a listing's title and contact, and
- * what every review, vouch, report and connection holds. A market adds fields to its reviews only, and
+ * The fields each kind holds in every category, beyond its category's: a listing's title and contact, and
+ * what every review, vouch, report and connection holds. A category adds fields to its reviews only, and
  * never lists title or contact.
  */
 export const SHARED: { [kind in Kind]: Fields } = {
   listing: {
     title: {
-      piece: 'text',
+      type: 'text',
       ask: { label: 'Title', question: 'What is it, in a few words?', hint: "What someone would search for, such as Levi's 501 jeans or Tennis for beginners." },
     },
     contact: {
-      piece: 'text',
+      type: 'text',
       ask: { label: 'Contact', question: 'How can people reach you outside Forest?', hint: 'A phone, a handle or an email. Anyone can read it, and the same contact on two profiles links them.' },
     },
   },
   review: {
-    subject: { piece: 'text', ask: { label: 'About', question: 'Which profile is it about?' } },
-    listing: { piece: 'text', ask: { label: 'Listing', question: 'Which listing was the deal?' } },
-    score: { piece: 'number', ask: { label: 'Score', question: 'How did it go, from 1 to 10?' } },
-    text: { piece: 'text', ask: { label: 'Review', question: 'What would you tell others?', long: true } },
+    subject: { type: 'text', ask: { label: 'About', question: 'Which profile is it about?' } },
+    listing: { type: 'text', ask: { label: 'Listing', question: 'Which listing was the deal?' } },
+    score: { type: 'number', ask: { label: 'Score', question: 'How did it go, from 1 to 10?' } },
+    text: { type: 'text', ask: { label: 'Review', question: 'What would you tell others?', long: true } },
   },
   vouch: {
-    subject: { piece: 'text', ask: { label: 'About', question: 'Which profile is it about?' } },
-    text: { piece: 'text', ask: { label: 'Vouch', question: 'How do you know they are real and honest?', long: true } },
+    subject: { type: 'text', ask: { label: 'About', question: 'Which profile is it about?' } },
+    text: { type: 'text', ask: { label: 'Vouch', question: 'How do you know they are real and honest?', long: true } },
   },
   report: {
-    subject: { piece: 'text', ask: { label: 'About', question: 'Which profile is it about?' } },
-    text: { piece: 'text', ask: { label: 'Report', question: 'What is fake or a scam about it?', long: true } },
+    subject: { type: 'text', ask: { label: 'About', question: 'Which profile is it about?' } },
+    text: { type: 'text', ask: { label: 'Report', question: 'What is fake or a scam about it?', long: true } },
   },
   connection: {
-    subject: { piece: 'text', ask: { label: 'Person', question: 'Who do you know?' } },
+    subject: { type: 'text', ask: { label: 'Person', question: 'Who do you know?' } },
   },
 }
 
@@ -193,7 +193,7 @@ const LINE = { fits: /^(?=[^\r\n]*\S)[^\r\n]{1,60}$/u, takes: 'one line of at mo
 /** Spots: one whole number from 0. */
 const SPOTS_FITS = /^(0|[1-9][0-9]*)$/
 const SPOTS_TAKES = 'one whole number from 0 as decimal text, such as "4", where "0" is full'
-/** What a name the format knows takes beyond its piece, by kind. */
+/** What a name the format knows takes beyond its type, by kind. */
 const MEANS: { [kind in Kind]?: { [name: string]: { fits: RegExp; takes: string } } } = {
   listing: {
     title: LINE,
@@ -204,22 +204,22 @@ const MEANS: { [kind in Kind]?: { [name: string]: { fits: RegExp; takes: string 
     listing: { fits: /^[^/]+\/listing\/[^/]+$/, takes: "a listing's address, <profile address>/listing/<id>" },
   },
 }
-/** What `key` takes beyond its piece in a `kind` entry, when it is a name the format knows. */
+/** What `key` takes beyond its type in a `kind` entry, when it is a name the format knows. */
 const meansOf = (kind: Kind, key: string) => {
   const names = MEANS[kind]
   return names && Object.hasOwn(names, key) ? names[key] : undefined
 }
 
 /**
- * The names of a market's listing fields that matter first, after title and description, most needed
+ * The names of a category's listing fields that matter first, after title and description, most needed
  * first: its preview, or else price, then its place fields, of those it has.
  */
-export function previewOf(market: Market): string[] {
-  const { listing } = market
-  return market.preview ?? [...['price'].filter((name) => Object.hasOwn(listing, name)), ...Object.keys(listing).filter((name) => listing[name]!.piece === 'place')]
+export function previewOf(category: Category): string[] {
+  const { listing } = category
+  return category.preview ?? [...['price'].filter((name) => Object.hasOwn(listing, name)), ...Object.keys(listing).filter((name) => listing[name]!.type === 'place')]
 }
 
-/** A field as the market asks it of one role, every fallback applied: question 4's answer. */
+/** A field as the category asks it of one role, every fallback applied: question 4's answer. */
 export type Asked = Field & {
   name: string
   /** Two or three words for showing a value and for a filter: the role's label, or else the field's, or else its name in words. */
@@ -227,7 +227,7 @@ export type Asked = Field & {
   /** The role's question, or else the field's, or else its label. */
   question: string
   hint?: string
-  /** Where the input opens, for a place, a date, a number and a price: the role's over the field's, over the piece's own, key by key. */
+  /** Where the input opens, for a place, a date, a number and a price: the role's over the field's, over the type's own, key by key. */
   start?: Start
   /** For a price in a listing by a role spots is for: the price is for one spot, and read says each. */
   each?: true
@@ -244,38 +244,38 @@ export type Named = Field & { name: string }
  */
 export type Options = { today?: string; full?: boolean }
 
-export type Markets = {
+export type Categories = {
   /** directory.json, as the checkout holds it. */
   directory: Directory
   /**
    * labels.json, as the checkout holds it: every label there has ever been, people first, then each
-   * `<market>/<role>` in the order added, those of markets renamed or gone included. It only grows.
+   * `<category>/<role>` in the order added, those of categories renamed or gone included. It only grows.
    */
   labels: string[]
-  /** build/lists.json, as the checkout holds it. */
+  /** lists.json, as the checkout holds it. */
   lists: Lists
-  /** A market's file, or undefined when the directory lists no such market. */
-  market(name: string): Market | undefined
+  /** A category's file, or undefined when the directory lists no such category. */
+  category(name: string): Category | undefined
   /** Why `body` does not fit as a `kind` entry in People, PEOPLE, or null when it fits. */
   checkEntry(people: typeof PEOPLE, kind: string, body: unknown): string | null
   /**
-   * Why `body` does not fit as a `kind` entry by a `role` profile in `market`: the first field that
+   * Why `body` does not fit as a `kind` entry by a `role` profile in `category`: the first field that
    * does not, in plain words, or null when it fits. `aboutRole` is, for a review, the role of the
    * profile it is about: a review field kept for some roles is checked against it, and not checked
    * when it is left out. A review or a report may carry a handshake, which is checked last.
    */
-  checkEntry(market: string, role: string, kind: string, body: unknown, aboutRole?: string): string | null
-  /** The fields People, PEOPLE, asks in a `kind` entry, as for a market. Throws on a kind that does not fit there. */
+  checkEntry(category: string, role: string, kind: string, body: unknown, aboutRole?: string): string | null
+  /** The fields People, PEOPLE, asks in a `kind` entry, as for a category. Throws on a kind that does not fit there. */
   ask(people: typeof PEOPLE, kind: string): Asked[]
   /**
-   * The fields `market` asks a `role` profile in a `kind` entry, in order, each with its piece, its
+   * The fields `category` asks a `role` profile in a `kind` entry, in order, each with its type, its
    * rules and its words, fallbacks applied. For a review, `aboutRole` is the role of the profile it is
    * about, which picks its fields and words. Never a handshake, which the app attaches. Throws on a
-   * market, role or kind that is not one, or a kind that does not fit in a market profile.
+   * category, role or kind that is not one, or a kind that does not fit in a category profile.
    */
-  ask(market: string, role: string, kind?: string, aboutRole?: string): Asked[]
+  ask(category: string, role: string, kind?: string, aboutRole?: string): Asked[]
   /**
-   * Whether two answers of `field`, ones that fit, match, as build/README.md says for each piece. `field` holds its
+   * Whether two answers of `field`, ones that fit, match, as format/README.md says for each type. `field` holds its
    * name, as ask gives it, since spots is known by its name; without one, match throws. `a` is the offer's and `b`
    * the request's, for a price and for spots. An answer left out matches anything. It compares one field: how
    * fields combine is each index's choice.
@@ -323,7 +323,7 @@ const equal = (a: unknown, b: unknown): boolean => {
 /** Whether no two items are the same. */
 const distinct = (items: unknown[]): boolean => items.every((item, i) => items.findIndex((other) => equal(other, item)) === i)
 
-// The pieces, as each is written.
+// The types, as each is written.
 
 const DECIMAL = /^-?(0|[1-9][0-9]*)(\.[0-9]+)?$/
 const AMOUNT = /^(0|[1-9][0-9]*)(\.[0-9]+)?$/
@@ -408,9 +408,9 @@ const moment = (zone: string, n: number, minutes: number): number => {
   return local - (fits.length ? Math.max(...fits) : before) * 60_000
 }
 
-/** One answer of a field, as its piece writes it. */
+/** One answer of a field, as its type writes it. */
 const fitsOne = (field: Field, v: unknown, lists: Lists): boolean => {
-  switch (field.piece) {
+  switch (field.type) {
     case 'text':
       return typeof v === 'string'
     case 'choice':
@@ -469,7 +469,7 @@ const isDate = (v: unknown): boolean => {
   return !has(v, 'end') || (typeof v.end === 'string' && TIME.test(v.end) && v.end !== v.start)
 }
 
-/** A choice's values: its own list, or the shared list it names, in `lists`, build/lists.json. */
+/** A choice's values: its own list, or the shared list it names, in `lists`, lists.json. */
 export const valuesOf = (field: Field, lists: Lists): string[] =>
   typeof field.values === 'string' ? Object.keys(Object.hasOwn(lists, field.values) ? lists[field.values]! : {}) : (field.values ?? [])
 /**
@@ -484,13 +484,13 @@ export const labelOf = (field: Field, value: string, lists: Lists, first = true)
   return first ? capital(words) : words
 }
 
-/** How a field's answer is written: a known name's own words when it has them, such as score's, or else its piece's. */
+/** How a field's answer is written: a known name's own words when it has them, such as score's, or else its type's. */
 const takesOf = (kind: Kind, key: string, field: Field, each: boolean): string => meansOf(kind, key)?.takes ?? takes(field, each)
 
 /** How a field's answer is written, in words; a price for one spot when `each` says it is. */
 const takes = (field: Field, each = false): string => {
   const one = (() => {
-    switch (field.piece) {
+    switch (field.type) {
       case 'text':
         return 'text'
       case 'choice':
@@ -755,34 +755,34 @@ const readDate = (v: DateValue, today: number, full: boolean): string => {
   return `${days} · ${readTime(v.start)}${v.end === undefined ? '' : ` to ${readTime(v.end)}`}${from}`
 }
 
-// Question 4: what does a market ask a role? Each piece's own start, where its input opens.
+// Question 4: what does a category ask a role? Each type's own start, where its input opens.
 // A price opens as a total, for the whole deal.
-const OWN_START: { [piece in Piece]?: Start } = { place: { radiusKm: 5 }, date: { way: 'day', hours: false }, number: { range: false }, price: {} }
+const OWN_START: { [type in Type]?: Start } = { place: { radiusKm: 5 }, date: { way: 'day', hours: false }, number: { range: false }, price: {} }
 
-/** The markets in `files`. */
-export function fromFiles({ directory, labels, lists, markets: given }: Files): Markets {
-  const byName = new Map(given.map((market) => [market.name, market]))
-  const markets = new Map(
-    directory.markets.map(({ name }) => {
-      const market = byName.get(name)
-      if (!market) throw new Error(`the directory lists ${name}, but no markets/${name}.json was given`)
-      return [name, market]
+/** The categories in `files`. */
+export function fromFiles({ directory, labels, lists, categories: given }: Files): Categories {
+  const byName = new Map(given.map((category) => [category.name, category]))
+  const categories = new Map(
+    directory.categories.map(({ name }) => {
+      const category = byName.get(name)
+      if (!category) throw new Error(`the directory lists ${name}, but no categories/${name}.json was given`)
+      return [name, category]
     }),
   )
-  /** A kind's fields in a market, its own and the shared ones, in the order a form asks them; in People, the shared ones. */
-  const fieldsOf = (market: Market | undefined, kind: Kind): Fields =>
-    market === undefined ? SHARED[kind] : kind === 'listing' ? { ...market.listing, ...SHARED.listing } : kind === 'review' ? { ...SHARED.review, ...market.review } : SHARED[kind]
+  /** A kind's fields in a category, its own and the shared ones, in the order a form asks them; in People, the shared ones. */
+  const fieldsOf = (category: Category | undefined, kind: Kind): Fields =>
+    category === undefined ? SHARED[kind] : kind === 'listing' ? { ...category.listing, ...SHARED.listing } : kind === 'review' ? { ...SHARED.review, ...category.review } : SHARED[kind]
   /**
-   * Why the market, the role, the kind and the role reviewed are not ones, or the kind does not fit in
+   * Why the category, the role, the kind and the role reviewed are not ones, or the kind does not fit in
    * that profile, or null when each is and it does. People, PEOPLE, has no role.
    */
   const named = (name: string, role: string, kind: string, aboutRole?: string): string | null => {
     const isKind = (KINDS as readonly string[]).includes(kind)
     const notKind = `${kind} is not a kind of entry: the kinds are ${or([...KINDS], 'and')}`
-    if (name === PEOPLE) return !isKind ? notKind : (MARKET_ONLY[kind as Kind] ?? null)
-    const market = markets.get(name)
-    if (!market) return `${name} is not a market in the directory`
-    const roles = market.roles.map((r) => r.role)
+    if (name === PEOPLE) return !isKind ? notKind : (CATEGORY_ONLY[kind as Kind] ?? null)
+    const category = categories.get(name)
+    if (!category) return `${name} is not a category in the directory`
+    const roles = category.roles.map((r) => r.role)
     if (!roles.includes(role)) return `${role} is not a role in ${name}: its roles are ${roles.join(', ')}`
     if (!isKind) return notKind
     if (PEOPLE_ONLY[kind as Kind]) return PEOPLE_ONLY[kind as Kind]!
@@ -790,8 +790,8 @@ export function fromFiles({ directory, labels, lists, markets: given }: Files): 
     return null
   }
   /** Whether a listing by `role` may hold spots, and so its price is for one spot. */
-  const holdsSpots = (market: Market, role: string): boolean => {
-    const spots = Object.hasOwn(market.listing, SPOTS) ? market.listing[SPOTS] : undefined
+  const holdsSpots = (category: Category, role: string): boolean => {
+    const spots = Object.hasOwn(category.listing, SPOTS) ? category.listing[SPOTS] : undefined
     return spots !== undefined && (!spots.roles || spots.roles.includes(role))
   }
 
@@ -799,23 +799,23 @@ export function fromFiles({ directory, labels, lists, markets: given }: Files): 
     directory,
     labels,
     lists,
-    market: (name) => markets.get(name),
+    category: (name) => categories.get(name),
 
-    // People is named alone, (PEOPLE, kind, body), a market profile by its market and role.
+    // People is named alone, (PEOPLE, kind, body), a category profile by its category and role.
     checkEntry(first: string, second: string, third: unknown, fourth?: unknown, fifth?: string) {
       const [name, role, kind, body, aboutRole] = first === PEOPLE ? [first, '', second, third, undefined] : [first, second, third as string, fourth, fifth]
       const wrong = named(name, role, kind, aboutRole)
       if (wrong) return wrong
-      const market = markets.get(name)
+      const category = categories.get(name)
       if (!isObject(body)) return `a ${kind} is an object of its fields`
       if (kind !== 'listing' && !has(body, 'subject')) return `a ${kind} names its subject: the address of the profile it is about`
-      const fields = fieldsOf(market, kind as Kind)
-      const each = kind === 'listing' && holdsSpots(market!, role)
+      const fields = fieldsOf(category, kind as Kind)
+      const each = kind === 'listing' && holdsSpots(category!, role)
       const files = Array.isArray(body.files) ? body.files.map((file: unknown) => (isObject(file) ? file.sha256 : undefined)) : []
       const carries = HANDSHAKEN.includes(kind as Kind) && has(body, HANDSHAKE)
       for (const [key, value] of Object.entries(body)) {
         if (key === 'files' || (key === HANDSHAKE && carries)) continue
-        if (!has(fields, key)) return `a ${kind} in ${market ? name : 'People'} has no field ${key}`
+        if (!has(fields, key)) return `a ${kind} in ${category ? name : 'People'} has no field ${key}`
         const is = kind === 'listing' ? role : aboutRole
         // With no role to go by, a field several only for some roles takes one answer or a list.
         const own = fields[key]!
@@ -838,25 +838,25 @@ export function fromFiles({ directory, labels, lists, markets: given }: Files): 
         }
         const answers = field.several === true ? value : [value]
         if (!Array.isArray(answers) || answers.length === 0 || !distinct(answers) || !answers.every((v) => fitsOne(field, v, lists))) return `${key} takes ${takes(field, each)}`
-        if (field.piece === 'photo' && !answers.every((sha256) => files.includes(sha256))) return `${key} names a file the body's files do not list`
+        if (field.type === 'photo' && !answers.every((sha256) => files.includes(sha256))) return `${key} names a file the body's files do not list`
       }
       return carries ? handshakeWrong(body[HANDSHAKE], body.subject) : null
     },
 
-    // As checkEntry: (PEOPLE, kind), or a market and a role.
+    // As checkEntry: (PEOPLE, kind), or a category and a role.
     ask(name: string, second: string, third?: string, fourth?: string) {
       const [role, kind, aboutRole] = name === PEOPLE ? ['', second, undefined] : [second, third ?? 'listing', fourth]
       const wrong = named(name, role, kind, aboutRole)
       if (wrong) throw new Error(wrong)
-      const market = markets.get(name)
-      const fields = fieldsOf(market, kind as Kind)
+      const category = categories.get(name)
+      const fields = fieldsOf(category, kind as Kind)
       const who = kind === 'listing' ? role : aboutRole
       const names = Object.keys(fields).filter((key) => !fields[key]!.roles || who === undefined || fields[key]!.roles!.includes(who))
       // A listing's title first, then its description, then its preview, then the rest as the file has
-      // them, contact last, since fieldsOf puts the shared fields after the market's; each after the
+      // them, contact last, since fieldsOf puts the shared fields after the category's; each after the
       // fields its when names.
-      const first = kind === 'listing' ? ['title', 'description', ...previewOf(market!)].filter((key) => names.includes(key)) : []
-      const spots = kind === 'listing' && holdsSpots(market!, role)
+      const first = kind === 'listing' ? ['title', 'description', ...previewOf(category!)].filter((key) => names.includes(key)) : []
+      const spots = kind === 'listing' && holdsSpots(category!, role)
       const ordered: string[] = []
       const after = (key: string, path: string[] = []) => {
         if (ordered.includes(key) || path.includes(key)) return
@@ -866,20 +866,20 @@ export function fromFiles({ directory, labels, lists, markets: given }: Files): 
       for (const key of [...first, ...names]) after(key)
       return ordered.map((key) => {
         const field = forRole(fields[key]!, who)
-        const each = spots && field.piece === 'price'
+        const each = spots && field.type === 'price'
         const words = who !== undefined && field.ask?.as && Object.hasOwn(field.ask.as, who) ? field.ask.as[who] : undefined
         const label = words?.label ?? field.ask?.label ?? nameWords(key)
         const hint = words?.hint ?? field.ask?.hint
-        const own = OWN_START[field.piece]
+        const own = OWN_START[field.type]
         return {
           ...field,
           name: key,
           label,
           question: words?.question ?? field.ask?.question ?? label,
           ...(hint === undefined ? {} : { hint }),
-          // Each key merges: the role's over the field's, the field's over the piece's own.
+          // Each key merges: the role's over the field's, the field's over the type's own.
           ...(own ? { start: { ...own, ...field.ask?.start, ...words?.start } } : {}),
-          ...(field.piece === 'choice' ? { choices: valuesOf(field, lists).map((value) => ({ value, label: labelOf(field, value, lists) })) } : {}),
+          ...(field.type === 'choice' ? { choices: valuesOf(field, lists).map((value) => ({ value, label: labelOf(field, value, lists) })) } : {}),
           ...(each ? { each: true as const } : {}),
           takes: takesOf(kind as Kind, key, field, each),
         }
@@ -891,16 +891,16 @@ export function fromFiles({ directory, labels, lists, markets: given }: Files): 
       if (a === undefined || b === undefined) return true
       // Spots: the offer's are at least the request's.
       if (field.name === SPOTS) return Number(a) >= Number(b)
-      if (field.piece === 'price') {
+      if (field.type === 'price') {
         // Prices in different currencies, or one per hour and one not, cannot be compared: they never block.
         const [offer, request] = [a as PriceValue, b as PriceValue]
         return offer.currency !== request.currency || offer.per !== request.per || Number(offer.amount) <= Number(request.amount)
       }
       // A field several for some roles only holds one answer from the others: each side is a list either way.
       const [xs, ys] = [listOf(a), listOf(b)]
-      const today = field.piece === 'date' ? todayOf(options) : 0
+      const today = field.type === 'date' ? todayOf(options) : 0
       const meet = (x: unknown, y: unknown): boolean => {
-        switch (field.piece) {
+        switch (field.type) {
           case 'choice':
             return x === y
           case 'number':
@@ -919,11 +919,11 @@ export function fromFiles({ directory, labels, lists, markets: given }: Files): 
 
     read(field, value, options) {
       const answers = listOf(value)
-      if (field.piece === 'photo') return answers.length === 1 ? '1 photo' : `${answers.length} photos`
-      const today = field.piece === 'date' ? todayOf(options) : 0
+      if (field.type === 'photo') return answers.length === 1 ? '1 photo' : `${answers.length} photos`
+      const today = field.type === 'date' ? todayOf(options) : 0
       const full = options?.full === true
       const parts = answers.map((v, i) => {
-        switch (field.piece) {
+        switch (field.type) {
           case 'choice':
             return labelOf(field, v as string, lists, i === 0)
           case 'number':
@@ -939,8 +939,8 @@ export function fromFiles({ directory, labels, lists, markets: given }: Files): 
         }
       })
       // Answers join as words do, a, b and c, unless one's words hold a comma or "and": then semicolons.
-      const said = ['price', 'place', 'date'].includes(field.piece) || parts.some((part) => /, | and /.test(part)) ? parts.join('; ') : or(parts, 'and')
-      return field.piece === 'number' ? capital(said) : said
+      const said = ['price', 'place', 'date'].includes(field.type) || parts.some((part) => /, | and /.test(part)) ? parts.join('; ') : or(parts, 'and')
+      return field.type === 'number' ? capital(said) : said
     },
   }
 }

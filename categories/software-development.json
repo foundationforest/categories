@@ -11,7 +11,7 @@
   ],
   "listing": {
     "description": {
-      "piece": "text",
+      "type": "text",
       "ask": {
         "label": "Description",
         "long": true,
@@ -22,7 +22,7 @@
       }
     },
     "kind": {
-      "piece": "choice",
+      "type": "choice",
       "values": ["website", "web-app", "mobile-app", "desktop-app", "backend", "data", "ai", "automation", "security", "game"],
       "several": true,
       "ask": {
@@ -32,7 +32,7 @@
       }
     },
     "price": {
-      "piece": "price",
+      "type": "price",
       "hourly": true,
       "ask": {
         "label": "Price",
@@ -42,7 +42,7 @@
         }
       }
     },
-    "portfolio": { "piece": "link", "roles": ["developer"], "ask": { "label": "Portfolio", "question": "Where can clients see your work?" } }
+    "portfolio": { "type": "link", "roles": ["developer"], "ask": { "label": "Portfolio", "question": "Where can clients see your work?" } }
   },
   "preview": ["kind", "price"]
 }

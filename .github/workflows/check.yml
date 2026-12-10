@@ -1,11 +1,10 @@
-# Runs build/check.sh on every pull request and every push to main: build/lists.json, every market
-# file against build/market.schema.json and build/icons.json, each shared list and each market live
-# on main against its version here, and directory.json and directory.md as the market files write
-# them. A pull
-# request is compared with main; a push to main with the commit before the push, since main is then
-# the pushed commit itself, so a pull request merged on a stale base still turns main red. Then the
-# package in build/ type-checks, builds as every reader imports it, and passes its tests; a test
-# that skips fails: the summary must say "# skipped 0".
+# Runs format/check.sh on every pull request and every push to main: lists.json, every category file
+# against format/category.schema.json and format/icons.json, each shared list and each category live
+# on main against its version here, and directory.json and directory.md as the category files write
+# them. A pull request is compared with main; a push to main with the commit before the push, since
+# main is then the pushed commit itself, so a pull request merged on a stale base still turns main
+# red. Then the package in format/ type-checks, builds as every reader imports it, and passes its
+# tests; a test that skips fails: the summary must say "# skipped 0".
 
 name: check
 
@@ -32,22 +31,22 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: build/package-lock.json
-      - name: Fetch the commit live markets are compared with
+          cache-dependency-path: format/package-lock.json
+      - name: Fetch the commit live categories are compared with
         env:
           BEFORE: ${{ github.event.before }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = push ]; then commit=$BEFORE; else commit=refs/heads/main; fi
           git fetch --no-tags --depth=1 origin "$commit"
-      - run: build/check.sh FETCH_HEAD
+      - run: format/check.sh FETCH_HEAD
       - name: Type-check
-        working-directory: build
+        working-directory: format
         run: npm run check
       - name: Build
-        working-directory: build
+        working-directory: format
         run: npm run build
       - name: Test
-        working-directory: build
+        working-directory: format
         run: |
           npm test | tee "$RUNNER_TEMP/tap"
           grep -qx '# skipped 0' "$RUNNER_TEMP/tap"
