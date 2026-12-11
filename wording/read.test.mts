@@ -1,23 +1,23 @@
-// wording's read on the test category, format/test/knitting.json: how an answer reads in plain English, as
+// wording's read on the test market, format/test/knitting.json: how an answer reads in plain English, as
 // a line or in full. Words for a screen, not part of the format: a program may say the same its own way.
 
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { loadCategories, type Asked, type Category, type Field, type Named } from '../format/src/browser.ts'
+import { loadShapes, type Asked, type Market, type Field, type Named } from '../format/src/browser.ts'
 import { read as readWith, wordsOf } from './read.mts'
 
 const json = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
-const knitting: Category = json('../format/test/knitting.json')
+const knitting: Market = json('../format/test/knitting.json')
 const lists = json('../lists.json')
 const { name, summary, description, status, icon, roles } = knitting
-const categories = loadCategories({
-  directory: { people: json('../directory.json').people, categories: [{ name, summary, description, status, icon, roles }] },
+const shapes = loadShapes({
+  directory: { people: json('../directory.json').people, markets: [{ name, summary, description, status, icon, roles }] },
   labels: ['people', 'knitting/knitter', 'knitting/client'],
   lists,
-  categories: [knitting],
+  markets: [knitting],
 })
-const ask = (label: string) => categories.ask(label)
+const ask = (label: string) => shapes.ask(label)
 const today = { today: '2026-11-17' }
 const read = (field: Field | Asked, value: unknown) => readWith(field, value, lists, today)
 const full = (field: Field | Asked, value: unknown) => readWith(field, value, lists, { ...today, full: true })

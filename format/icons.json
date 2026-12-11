@@ -1,5 +1,5 @@
 {
-  "description": "The icons a category may name: every icon in Phosphor (phosphoricons.com), as the npm package @phosphor-icons/core 2.1.1 names them. format/check.sh checks each category's icon against this list, never over the network. To take a newer Phosphor, replace the list with that release's names, and the version here.",
+  "description": "The icons a market may name: every icon in Phosphor (phosphoricons.com), as the npm package @phosphor-icons/core 2.1.1 names them. format/check.sh checks each market's icon against this list, never over the network. To take a newer Phosphor, replace the list with that release's names, and the version here.",
   "icons": [
     "acorn",
     "address-book",
