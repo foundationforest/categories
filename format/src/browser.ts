@@ -5,8 +5,8 @@
 import { fromFiles, type Shapes, type Files } from './shapes.ts'
 
 export {
-  FIELD_TYPES, HANDSHAKE, PEOPLE, SHARED, UNITS, WAYS, WEEKDAYS, checkHandshake, labelOf, nameWords, previewOf, valuesOf,
-  type Ask, type Asked, type Shapes, type Market, type DateValue, type Directory, type Field, type FieldType, type Fields, type Files, type Kind, type ListingAt, type Lists, type Named,
+  FIELD_TYPES, HANDSHAKE, PEOPLE, SHARED, UNITS, WAYS, WEEKDAYS, checkHandshake, checkMessage, labelOf, nameWords, previewOf, valuesOf,
+  type Ask, type Asked, type Shapes, type Market, type DateValue, type Directory, type Field, type FieldType, type Fields, type Files, type Kind, type ListingAt, type Lists, type MessageBody, type Named,
   type NumberValue, type Options, type People, type PlaceValue, type PriceValue, type Role, type Start, type Status, type Subject, type Unit, type Way, type Weekday, type Words,
 } from './shapes.ts'
 

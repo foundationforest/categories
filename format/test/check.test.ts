@@ -470,6 +470,11 @@ test('check.sh stops when the commit it compares with lacks markets/, lists.json
       writeFileSync(join(dir, 'lists.json'), JSON.stringify(json('lists.json')))
       writeFileSync(join(dir, 'labels.json'), labelsText(['people', 'knitting/knitter', 'knitting/client']))
       rmSync(join(dir, missing), { recursive: true })
+      // A commit from before the rename to markets held categories/: it is no market folder now.
+      if (missing === 'markets') {
+        mkdirSync(join(dir, 'categories'))
+        writeFileSync(join(dir, 'categories/knitting.json'), JSON.stringify(knitting))
+      } else rmSync(join(dir, 'categories'), { recursive: true, force: true })
       git('add', '--all')
       git('commit', '--quiet', '--allow-empty', '-m', `no ${missing}`)
       const commit = git('rev-parse', 'HEAD')

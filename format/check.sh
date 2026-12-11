@@ -43,16 +43,10 @@ main=""
 if git -C .. rev-parse --verify --quiet "$against^{commit}" >/dev/null 2>&1; then
   copy=$(mktemp -d)
   trap 'rm -rf "$copy"' EXIT
-  # A commit from before the rename to markets holds categories/, not markets/: read it, and write it
-  # to markets/, so live markets are still compared across the rename. Delete this in the next pull
-  # request, once main has markets/.
-  folder=markets
-  git -C .. cat-file -e "$against:markets/" 2>/dev/null || folder=categories
-  git -C .. archive --format=tar "$against" -- "$folder/" lists.json labels.json | tar -x -C "$copy" || {
+  git -C .. archive --format=tar "$against" -- markets/ lists.json labels.json | tar -x -C "$copy" || {
     echo "$against lacks markets/, lists.json or labels.json: live markets cannot be compared with it" >&2
     exit 1
   }
-  [ "$folder" = markets ] || { mv "$copy/categories" "$copy/markets"; echo "$against holds categories/, from before the rename: read as markets/"; }
   echo "comparing live markets with $against ($(git -C .. rev-parse --short "$against^{commit}"))"
   main=$copy
 elif [ -n "${CI:-}" ]; then

@@ -1,13 +1,13 @@
 # Format
 
-The standard for what entries hold in every Forest market, and in People. How an entry is signed
-and stored is the standards': [hosts](https://github.com/foundationforest/standards/blob/main/hosts/README.md)
+The standard for what entries hold in every Forest market and in People, and what a message's body
+holds. How each is signed and stored is the standards': [hosts](https://github.com/foundationforest/standards/blob/main/hosts/README.md)
 for folders, entries and files,
 [conversations](https://github.com/foundationforest/standards/blob/main/conversations/README.md) for
-signed text, [keys](https://github.com/foundationforest/standards/blob/main/keys/README.md) for ids
+messages and signed text, [keys](https://github.com/foundationforest/standards/blob/main/keys/README.md) for ids
 and signatures, and [verifiers](https://github.com/foundationforest/standards/blob/main/verifiers/README.md)
 for the proof that backs a profile id. hosts checks an entry's path and its file list; `checkEntry`,
-here, checks its body.
+here, checks its body, and `checkMessage` a message's.
 
 ## What it is
 
@@ -85,10 +85,11 @@ one answer, or with `several` a list of one or more, each different. Numbers, am
 coordinates are decimal text: a minus sign if wanted, no leading zero, and a point with digits if
 wanted, such as `"2.5"`, never `"01"`, `"2."` or `"1e3"`. Only `radiusKm` is a JSON number.
 
-`match` compares two answers of one field. An answer left out matches anything, and several match
-when any pair does. Answers in two fields never pair up: Lisbon from 12 to 15 May and Porto from 16
-to 19 May are two listings. How fields combine is each index's choice: one that hides a listing with
-no answer checks for that itself.
+Matching is the package's helper, `match`, each index's to use: it compares two answers of one
+field. An answer left out matches anything, and several match when any pair does. Answers in two
+fields never pair up: Lisbon from 12 to 15 May and Porto from 16 to 19 May are two listings. How
+fields combine is each index's choice: one that hides a listing with no answer checks for that
+itself.
 
 **text**: the person's own words, never matched.
 
@@ -213,8 +214,40 @@ A review or a report carries the one its subject gave its writer, as `handshake`
 as signed, in base64url without padding. The app attaches it, so `ask` never lists it. `checkEntry`
 checks it last, as far as needs no key: the bytes, the five fields so spelled, a signature that is
 not empty, a receiver that is not the giver's folder, and, where the subject is a folder, that the
-giver's folder is it. `checkHandshake` checks the same of one on its own. How a handshake travels,
-and where an app keeps one, are not this page's.
+giver's folder is it. `checkHandshake` checks the same of one on its own. A handshake travels in a
+message (Messages); where an app keeps one it received is the app's.
+
+## Messages
+
+A message, as [conversations](https://github.com/foundationforest/standards/blob/main/conversations/README.md) signs one, is
+`{ v, address, folder, key, time, body, files? }`. Its `body` is an object of any of these, and a
+reader skips a field it does not know, so it reads what it can of a newer app's:
+
+| Field | Holds |
+|---|---|
+| `text` | What the writer wrote. |
+| `place` | A place, as the type writes one: where to meet, or where the writer is. |
+| `listing` | The listing it is about, as a review names one. |
+| `handshake` | One the writer gives the reader, as a review carries one. |
+| `connect` | `true`: the writer asks the reader to connect in People. |
+| `factsProof`, `verificationProof` | A proof made for the reader's folder id, as [verifiers](https://github.com/foundationforest/standards/blob/main/verifiers/README.md) writes one. |
+
+`connect` is `true`, the plainest yes hosts' JSON has, with nothing in it to grow; leaving it out is
+the only no. It may come with `text`, and with a `factsProof` of the writer's name; someone verified
+later sends one on its own. A connect answers a connect: each side asks, then each app writes its
+own connection, naming the other as any subject does: by the profile id their folder's verification
+proof gives, or else by the folder. Files go in the message's `files`, never its body. A conversation
+has two members at launch, so the reader is the other one.
+
+`checkMessage` checks each field above in the body's order, then the body as hosts stores it, then a
+handshake. Of a proof it checks only that it is an object: verifiers' check reads the rest, version
+by version. The reader's app checks what needs a key or the writer's profile entry:
+
+- The message counts, by conversations' Which items count.
+- A handshake is the writer's, for the reader.
+- A proof holds, by verifiers' check, from the writer's folder and label, for the reader's folder id.
+- A connect goes from one People profile to another. Which shown fact is a name is its verifier's
+  to say.
 
 ## What each index checks
 
@@ -262,7 +295,7 @@ entry adds Node's own `fs`, `path` and `url`. It makes no code from strings, so 
 content security policy forbids eval.
 
 ```ts
-import { PEOPLE, checkHandshake, labelOf, loadShapes, valuesOf } from '@foundationforest/shapes'
+import { PEOPLE, checkHandshake, checkMessage, labelOf, loadShapes, valuesOf } from '@foundationforest/shapes'
 
 const shapes = loadShapes() // the checkout it sits in, or loadShapes(dir)
 shapes.checkEntry('knitting/client', 'listing', body, files) // null, or why it does not fit
@@ -271,6 +304,7 @@ shapes.ask('knitting/client') // a listing's fields to ask, in order; ask(label,
 shapes.match(field, a, b) // a is the offer's
 shapes.labels // labels.json
 checkHandshake(bytes) // one handshake on its own: null, or why it is none
+checkMessage(body) // a message's body: null, or why it does not fit
 valuesOf(field, shapes.lists) // a choice's values
 labelOf(field, 'es', shapes.lists) // "Spanish"
 ```
@@ -313,7 +347,11 @@ screen, and the line an app shows where a market has no `handshake` of its own, 
 - A review or a report that carries a handshake makes it public: who dealt with whom, and when.
 - A subject or a handshake that names a profile id can be tied to a folder only where that folder
   keeps a verification proof for it.
-- Nothing yet holds the eight types' own rules, which live in the package's code, to only growing.
+- A handshake or a connect means nothing here in a conversation of more than two.
+- A facts proof shows the writer's name to the reader, who can keep it and show it to others. A
+  connect without one is anyone's word.
+- Nothing yet holds the eight types' own rules, nor a message's fields, which live in the package's
+  code, to only growing.
 
 ## Advice
 
@@ -335,5 +373,7 @@ Not rules: what works, and why.
 - An app takes a date's zone from the listing's place when it has one: the hours are where the
   deal is.
 - A minimum, a pack or a call-out fee goes in the `description`.
+- An app reading a proof days after it came takes verifiers' `oldest` from the host's time of the
+  message, not its own clock: the proof is as old as the message.
 - Where a listing has no title, show the start of its description. A contact is public, and the
   same contact on two profiles links them.
