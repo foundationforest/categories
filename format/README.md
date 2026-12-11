@@ -1,8 +1,7 @@
 # Format
 
-The standard for what entries hold in every Forest market, and in People: each is a shape, the open
-description of what a kind of thing holds, and a market is one where two sides find each other, paid
-or free. How an entry is signed and stored is the standards': [hosts](https://github.com/foundationforest/standards/blob/main/hosts/README.md)
+The standard for what entries hold in every Forest market, and in People. How an entry is signed
+and stored is the standards': [hosts](https://github.com/foundationforest/standards/blob/main/hosts/README.md)
 for folders, entries and files,
 [conversations](https://github.com/foundationforest/standards/blob/main/conversations/README.md) for
 signed text, [keys](https://github.com/foundationforest/standards/blob/main/keys/README.md) for ids

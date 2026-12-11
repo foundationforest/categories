@@ -8,6 +8,9 @@ Use these words: shape, market, role, label, People, listing, review, report, co
 handshake, folder, profile id, field, type, rule, suggestion; and entry, file, index, directory
 where needed.
 
+- market and shape: a market is where two sides find each other, paid or free, like tutoring or
+  selling things you own. A shape is the open description of what a kind of thing holds. Each
+  market has one: its roles, and what their listings and reviews hold. People has one too.
 - type: one of the eight questions any listing can answer (text, choice, number, price, place,
   date, photo, link). A field is one type with a name.
 - rule and suggestion: a market file's two kinds of lines. A rule is checked against each entry; a

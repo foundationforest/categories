@@ -1,9 +1,10 @@
 # shapes
 
-A shape is the open description of what a kind of thing holds; a market is a shape where two sides
-find each other, paid or free, like tutoring or selling things you own. This repo holds
-[Forest](https://github.com/foundationforest)'s shapes: each market's roles and what their listings
-and reviews hold, and People, the shared lists and the labels.
+A market is where two sides find each other, paid or free, like tutoring or selling things you
+own. A shape is the open description of what a kind of thing holds. Each market has one: its roles,
+and what their listings and reviews hold. People has one too: each person's one profile in no
+market, where they connect with people they know. This repo holds
+[Forest](https://github.com/foundationforest)'s shapes, with the shared lists and the labels they use.
 [The standards](https://github.com/foundationforest/standards) say how entries are signed and
 stored, and name no content. Everything here is [CC0](LICENSE).
 

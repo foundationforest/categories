@@ -1,7 +1,7 @@
 // The shapes from their files, given as data, and three answers (format/README.md says each one):
 //   1. checkEntry: does this entry fit?
 //   2. match: do these two answers of one field match?
-//   3. ask: what does this market ask this role?
+//   3. ask: what does this market ask this role, and what does People ask?
 // Both entries use it: index.ts reads the files from a checkout, browser.ts takes them from a page. It
 // imports nothing and makes no code from strings, so it runs where a content security policy forbids
 // eval. Time zones are read through Intl, which every runtime has. Words for a screen, such as how an
@@ -141,9 +141,10 @@ export type DateValue = ({ on: string } | { every: Weekday[]; from?: string; to?
 const SPOTS = 'spots'
 
 /**
- * The fields each kind holds in every market, beyond its market's, that a person answers: a listing's
- * title and contact, a review's score and words, a report's words. A market never lists title or
- * contact, and adds nothing to the rest. What the app attaches is ATTACHED's.
+ * The fields a person answers in each kind, wherever it fits, beyond a market's own listing fields: a
+ * listing's title and contact, a review's score and words, a report's words, and in a connection none.
+ * A market never lists title or contact, and adds nothing to the rest. What the app attaches is
+ * ATTACHED's.
  */
 export const SHARED: { [kind in Kind]: Fields } = {
   listing: {
@@ -199,7 +200,7 @@ export function previewOf(market: Market): string[] {
   return market.preview ?? [...['price'].filter((name) => Object.hasOwn(listing, name)), ...Object.keys(listing).filter((name) => listing[name]!.type === 'place')]
 }
 
-/** A field as the market asks it of one role, every fallback applied: question 4's answer. */
+/** A field as a market asks it of one role, or People asks it, every fallback applied: question 3's answer. */
 export type Asked = Field & {
   name: string
   /** Two or three words for showing a value and for a filter: the role's label, or else the field's, or else its name in words. */
@@ -705,7 +706,7 @@ const datesMeet = (a: DateValue, b: DateValue, today: number): boolean => {
   return spansOf(a, first, last, zoneA).some((span) => spansB.some((other) => overlap(span, other)))
 }
 
-// Question 3: what does a market ask a role? Each type's own start, where its input opens.
+// Question 3: what does a market ask a role, and what does People ask? Each type's own start, where its input opens.
 // A price opens as a total, for the whole deal.
 const OWN_START: { [type in FieldType]?: Start } = { place: { radiusKm: 5 }, date: { way: 'day', hours: false }, number: { range: false }, price: {} }
 

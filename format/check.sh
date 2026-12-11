@@ -35,8 +35,9 @@ if [ ! node_modules/.package-lock.json -nt package-lock.json ]; then
 fi
 
 # The markets, shared lists and labels at the commit compared with, copied out of git in one
-# archive, as check.ts reads them. git archive fails on a path the commit lacks, so a missing one
-# stops the check rather than leaving it to compare nothing.
+# archive, as check.ts reads them. git archive fails on a path the commit lacks, and the slash in
+# markets/ fails it on a file or a link of that name, so either stops the check rather than leaving
+# it to compare nothing.
 against=${1:-origin/main}
 main=""
 if git -C .. rev-parse --verify --quiet "$against^{commit}" >/dev/null 2>&1; then
@@ -46,8 +47,8 @@ if git -C .. rev-parse --verify --quiet "$against^{commit}" >/dev/null 2>&1; the
   # to markets/, so live markets are still compared across the rename. Delete this in the next pull
   # request, once main has markets/.
   folder=markets
-  if ! git -C .. cat-file -e "$against:markets" 2>/dev/null && git -C .. cat-file -e "$against:categories" 2>/dev/null; then folder=categories; fi
-  git -C .. archive --format=tar "$against" -- "$folder" lists.json labels.json | tar -x -C "$copy" || {
+  git -C .. cat-file -e "$against:markets/" 2>/dev/null || folder=categories
+  git -C .. archive --format=tar "$against" -- "$folder/" lists.json labels.json | tar -x -C "$copy" || {
     echo "$against lacks markets/, lists.json or labels.json: live markets cannot be compared with it" >&2
     exit 1
   }
