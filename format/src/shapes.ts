@@ -1,7 +1,7 @@
-// The categories from their files, given as data, and three answers (format/README.md says each one):
+// The shapes from their files, given as data, and three answers (format/README.md says each one):
 //   1. checkEntry: does this entry fit?
 //   2. match: do these two answers of one field match?
-//   3. ask: what does this category ask this role?
+//   3. ask: what does this market ask this role, and what does People ask?
 // Both entries use it: index.ts reads the files from a checkout, browser.ts takes them from a page. It
 // imports nothing and makes no code from strings, so it runs where a content security policy forbids
 // eval. Time zones are read through Intl, which every runtime has. Words for a screen, such as how an
@@ -52,11 +52,11 @@ export type Fields = { [name: string]: Field }
 export type Role = { role: string; listings: 'offers' | 'requests' }
 /**
  * Live: needs no payment between people yet, is polished, and from now on only grows, on its rules.
- * Beta: works, at your own risk, and may still change in any way. A category goes from beta to live, never back.
+ * Beta: works, at your own risk, and may still change in any way. A market goes from beta to live, never back.
  */
 export type Status = 'live' | 'beta'
-/** A category file, categories/<name>.json, as format/category.schema.json defines it. */
-export type Category = {
+/** A market file, markets/<name>.json, as format/market.schema.json defines it. */
+export type Market = {
   name: string
   summary: string
   description?: string
@@ -69,34 +69,34 @@ export type Category = {
   handshake?: string
 }
 /**
- * People's label: one word, no role and no slash, so no category's label, `<category>/<role>`, is ever it.
- * People is each person's one profile in no category, where they connect with people they know: trust is
+ * People's label: one word, no role and no slash, so no market's label, `<market>/<role>`, is ever it.
+ * People is each person's one profile in no market, where they connect with people they know: trust is
  * about a person, not a role, so it lives here. It holds connections and reports, and nothing else.
  */
 export const PEOPLE = 'people'
 /** People as the directory holds it: its name and its words. */
 export type People = { name: typeof PEOPLE; summary: string; description: string }
-/** directory.json: People, and every category, with what a list of categories shows. */
-export type Directory = { people: People; categories: Array<Pick<Category, 'name' | 'summary' | 'description' | 'status' | 'icon' | 'roles'>> }
+/** directory.json: People, and every market, with what a list of markets shows. */
+export type Directory = { people: People; markets: Array<Pick<Market, 'name' | 'summary' | 'description' | 'status' | 'icon' | 'roles'>> }
 /** lists.json: each shared list by name, each value with its English words. */
 export type Lists = { [list: string]: { [value: string]: string } }
 /**
- * The files the categories are read from: directory.json, labels.json, lists.json, and each category
+ * The files the shapes are read from: directory.json, labels.json, lists.json, and each market
  * file the directory lists.
  */
-export type Files = { directory: Directory; labels: string[]; lists: Lists; categories: Category[] }
+export type Files = { directory: Directory; labels: string[]; lists: Lists; markets: Market[] }
 
 const KINDS = ['listing', 'review', 'report', 'connection'] as const
 /** The kinds of entry, each at `<kind>/<id>` in a profile's folder. */
 export type Kind = (typeof KINDS)[number]
-/** The kinds that fit only in a category profile, each with why. */
-const CATEGORY_ONLY: { [kind in Kind]?: string } = {
-  listing: 'a listing fits only in a category profile: it offers or requests as a role in a category',
-  review: 'a review fits only in a category profile: ratings stay in a category, and are about skill',
+/** The kinds that fit only in a market profile, each with why. */
+const MARKET_ONLY: { [kind in Kind]?: string } = {
+  listing: 'a listing fits only in a market profile: it offers or requests as a role in a market',
+  review: 'a review fits only in a market profile: ratings stay in a market, and are about skill',
 }
 /** The kinds that fit only in People, each with why. */
 const PEOPLE_ONLY: { [kind in Kind]?: string } = {
-  connection: 'a connection fits only in People: trust is about a person, not a role in a category',
+  connection: 'a connection fits only in People: trust is about a person, not a role in a market',
 }
 
 /**
@@ -112,7 +112,7 @@ export type Subject = { profileId: string } | { folder: string }
 export type ListingAt = { folder: string; id: string }
 /**
  * The name a handshake goes by in a review or a report: the bytes of the one its subject gave its writer.
- * Never a field of a category's, so no form asks it.
+ * Never a field of a market's, so no form asks it.
  */
 export const HANDSHAKE = 'handshake'
 /** What each kind holds that the app attaches, never a form: checked by checkEntry, and never in ask. */
@@ -141,9 +141,10 @@ export type DateValue = ({ on: string } | { every: Weekday[]; from?: string; to?
 const SPOTS = 'spots'
 
 /**
- * The fields each kind holds in every category, beyond its category's, that a person answers: a listing's
- * title and contact, a review's score and words, a report's words. A category never lists title or
- * contact, and adds nothing to the rest. What the app attaches is ATTACHED's.
+ * The fields a person answers in each kind, wherever it fits, beyond a market's own listing fields: a
+ * listing's title and contact, a review's score and words, a report's words, and in a connection none.
+ * A market never lists title or contact, and adds nothing to the rest. What the app attaches is
+ * ATTACHED's.
  */
 export const SHARED: { [kind in Kind]: Fields } = {
   listing: {
@@ -191,15 +192,15 @@ const meansOf = (kind: Kind, key: string) => {
 }
 
 /**
- * The names of a category's listing fields that matter first, after title and description, most needed
+ * The names of a market's listing fields that matter first, after title and description, most needed
  * first: its preview, or else price, then its place fields, of those it has.
  */
-export function previewOf(category: Category): string[] {
-  const { listing } = category
-  return category.preview ?? [...['price'].filter((name) => Object.hasOwn(listing, name)), ...Object.keys(listing).filter((name) => listing[name]!.type === 'place')]
+export function previewOf(market: Market): string[] {
+  const { listing } = market
+  return market.preview ?? [...['price'].filter((name) => Object.hasOwn(listing, name)), ...Object.keys(listing).filter((name) => listing[name]!.type === 'place')]
 }
 
-/** A field as the category asks it of one role, every fallback applied: question 4's answer. */
+/** A field as a market asks it of one role, or People asks it, every fallback applied: question 3's answer. */
 export type Asked = Field & {
   name: string
   /** Two or three words for showing a value and for a filter: the role's label, or else the field's, or else its name in words. */
@@ -221,20 +222,20 @@ export type Named = Field & { name: string }
 /** The day to compare in, as YYYY-MM-DD: today by default, in the program's own zone. */
 export type Options = { today?: string }
 
-export type Categories = {
+export type Shapes = {
   /** directory.json, as the checkout holds it. */
   directory: Directory
   /**
    * labels.json, as the checkout holds it: every label there has ever been, people first, then each
-   * `<category>/<role>` in the order added, those of categories renamed or gone included. It only grows.
+   * `<market>/<role>` in the order added, those of markets renamed or gone included. It only grows.
    */
   labels: string[]
   /** lists.json, as the checkout holds it. */
   lists: Lists
-  /** A category's file, or undefined when the directory lists no such category. */
-  category(name: string): Category | undefined
+  /** A market's file, or undefined when the directory lists no such market. */
+  market(name: string): Market | undefined
   /**
-   * Why `body` does not fit as a `kind` entry in a profile labelled `label`, `<category>/<role>` or
+   * Why `body` does not fit as a `kind` entry in a profile labelled `label`, `<market>/<role>` or
    * people: the first thing that does not, in plain words, or null when it fits. `files` is the list of
    * files the entry names beside its body, each `{ sha256, type, size }`; a photo names one of them. A
    * review's or a report's handshake is checked last.
@@ -705,43 +706,43 @@ const datesMeet = (a: DateValue, b: DateValue, today: number): boolean => {
   return spansOf(a, first, last, zoneA).some((span) => spansB.some((other) => overlap(span, other)))
 }
 
-// Question 3: what does a category ask a role? Each type's own start, where its input opens.
+// Question 3: what does a market ask a role, and what does People ask? Each type's own start, where its input opens.
 // A price opens as a total, for the whole deal.
 const OWN_START: { [type in FieldType]?: Start } = { place: { radiusKm: 5 }, date: { way: 'day', hours: false }, number: { range: false }, price: {} }
 
-/** The categories in `files`. */
-export function fromFiles({ directory, labels, lists, categories: given }: Files): Categories {
-  const byName = new Map(given.map((category) => [category.name, category]))
-  const categories = new Map(
-    directory.categories.map(({ name }) => {
-      const category = byName.get(name)
-      if (!category) throw new Error(`the directory lists ${name}, but no categories/${name}.json was given`)
-      return [name, category]
+/** The shapes in `files`. */
+export function fromFiles({ directory, labels, lists, markets: given }: Files): Shapes {
+  const byName = new Map(given.map((market) => [market.name, market]))
+  const markets = new Map(
+    directory.markets.map(({ name }) => {
+      const market = byName.get(name)
+      if (!market) throw new Error(`the directory lists ${name}, but no markets/${name}.json was given`)
+      return [name, market]
     }),
   )
-  /** A kind's fields in a category, its own and the shared ones, in the order a form asks them; in People, the shared ones. */
-  const fieldsOf = (category: Category | undefined, kind: Kind): Fields => (category !== undefined && kind === 'listing' ? { ...category.listing, ...SHARED.listing } : SHARED[kind])
+  /** A kind's fields in a market, its own and the shared ones, in the order a form asks them; in People, the shared ones. */
+  const fieldsOf = (market: Market | undefined, kind: Kind): Fields => (market !== undefined && kind === 'listing' ? { ...market.listing, ...SHARED.listing } : SHARED[kind])
   /**
    * The profile a label names and the kind, or why the label or the kind is not one, or the kind does not
-   * fit in that profile. People, PEOPLE, has no category and no role.
+   * fit in that profile. People, PEOPLE, has no market and no role.
    */
-  const named = (label: string, kind: string): { category?: Category; role: string; kind: Kind } | string => {
+  const named = (label: string, kind: string): { market?: Market; role: string; kind: Kind } | string => {
     const isKind = (KINDS as readonly string[]).includes(kind)
     const notKind = `${kind} is not a kind of entry: the kinds are ${or([...KINDS], 'and')}`
-    if (label === PEOPLE) return !isKind ? notKind : (CATEGORY_ONLY[kind as Kind] ?? { role: '', kind: kind as Kind })
+    if (label === PEOPLE) return !isKind ? notKind : (MARKET_ONLY[kind as Kind] ?? { role: '', kind: kind as Kind })
     const parts = typeof label === 'string' ? label.split('/') : []
-    if (parts.length !== 2) return `${label} is not a label: ${PEOPLE}, or <category>/<role>`
+    if (parts.length !== 2) return `${label} is not a label: ${PEOPLE}, or <market>/<role>`
     const [name, role] = parts as [string, string]
-    const category = categories.get(name)
-    if (!category) return `${name} is not a category in the directory`
-    const roles = category.roles.map((r) => r.role)
+    const market = markets.get(name)
+    if (!market) return `${name} is not a market in the directory`
+    const roles = market.roles.map((r) => r.role)
     if (!roles.includes(role)) return `${role} is not a role in ${name}: its roles are ${roles.join(', ')}`
     if (!isKind) return notKind
-    return PEOPLE_ONLY[kind as Kind] ?? { category, role, kind: kind as Kind }
+    return PEOPLE_ONLY[kind as Kind] ?? { market, role, kind: kind as Kind }
   }
   /** Whether a listing by `role` may hold spots, and so its price is for one spot. */
-  const holdsSpots = (category: Category, role: string): boolean => {
-    const spots = Object.hasOwn(category.listing, SPOTS) ? category.listing[SPOTS] : undefined
+  const holdsSpots = (market: Market, role: string): boolean => {
+    const spots = Object.hasOwn(market.listing, SPOTS) ? market.listing[SPOTS] : undefined
     return spots !== undefined && (!spots.roles || spots.roles.includes(role))
   }
 
@@ -749,16 +750,16 @@ export function fromFiles({ directory, labels, lists, categories: given }: Files
     directory,
     labels,
     lists,
-    category: (name) => categories.get(name),
+    market: (name) => markets.get(name),
 
     checkEntry(label, kindName, body, files) {
       const profile = named(label, kindName)
       if (typeof profile === 'string') return profile
-      const { category, role, kind } = profile
+      const { market, role, kind } = profile
       if (!isObject(body)) return `a ${kind} is an object of its fields`
       if (kind !== 'listing' && !has(body, 'subject')) return `a ${kind} names its subject: ${SUBJECT_TAKES}`
-      const fields = fieldsOf(category, kind)
-      const each = kind === 'listing' && holdsSpots(category!, role)
+      const fields = fieldsOf(market, kind)
+      const each = kind === 'listing' && holdsSpots(market!, role)
       const fileNames = Array.isArray(files) ? files.map((file: unknown) => (isObject(file) ? file.sha256 : undefined)) : []
       for (const [key, value] of Object.entries(body)) {
         // What the app attaches, each as the standards spell it; a handshake last, below.
@@ -769,7 +770,7 @@ export function fromFiles({ directory, labels, lists, categories: given }: Files
           }
           continue
         }
-        if (!has(fields, key)) return `a ${kind} in ${category ? category.name : 'People'} has no field ${key}`
+        if (!has(fields, key)) return `a ${kind} in ${market ? market.name : 'People'} has no field ${key}`
         const field = kind === 'listing' ? forRole(fields[key]!, role) : fields[key]!
         if (field.roles && !field.roles.includes(role)) return `${key} is for listings by ${field.roles.join(' or ')}`
         // when: each field it names holds one of its values; a field with several, any of them.
@@ -798,15 +799,15 @@ export function fromFiles({ directory, labels, lists, categories: given }: Files
     ask(label, kindName = 'listing') {
       const profile = named(label, kindName)
       if (typeof profile === 'string') throw new Error(profile)
-      const { category, role, kind } = profile
-      const fields = fieldsOf(category, kind)
+      const { market, role, kind } = profile
+      const fields = fieldsOf(market, kind)
       const listing = kind === 'listing'
       const names = Object.keys(fields).filter((key) => !listing || !fields[key]!.roles || fields[key]!.roles!.includes(role))
       // A listing's title first, then its description, then its preview, then the rest as the file has
-      // them, contact last, since fieldsOf puts the shared fields after the category's; each after the
+      // them, contact last, since fieldsOf puts the shared fields after the market's; each after the
       // fields its when names.
-      const first = listing ? ['title', 'description', ...previewOf(category!)].filter((key) => names.includes(key)) : []
-      const spots = listing && holdsSpots(category!, role)
+      const first = listing ? ['title', 'description', ...previewOf(market!)].filter((key) => names.includes(key)) : []
+      const spots = listing && holdsSpots(market!, role)
       const ordered: string[] = []
       const after = (key: string, path: string[] = []) => {
         if (ordered.includes(key) || path.includes(key)) return

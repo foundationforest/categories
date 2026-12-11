@@ -1,7 +1,7 @@
-// The package on the test category, knitting.json, which holds every type and every key a field may
+// The package on the test market, knitting.json, which holds every type and every key a field may
 // hold: the three answers, checkEntry, match and ask, and the rest the package exports. The test
-// category is read from a checkout of its own, with this checkout's lists.json, so these tests hold
-// whatever categories/ holds. Every call runs on both entries, which must answer the same, and the last
+// market is read from a checkout of its own, with this checkout's lists.json, so these tests hold
+// whatever markets/ holds. Every call runs on both entries, which must answer the same, and the last
 // tests make each again: with every suggestion taken out, and with code from strings disallowed.
 
 import assert from 'node:assert/strict'
@@ -12,51 +12,51 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { checkHandshake as checkGiven, labelOf as labelGiven, loadCategories as loadGiven, previewOf as previewGiven, valuesOf as valuesGiven, type Files } from '../src/browser.ts'
-import { HANDSHAKE, PEOPLE, SHARED, checkHandshake, labelOf, loadCategories, nameWords, previewOf, valuesOf, type Categories, type Category, type Directory, type Named } from '../src/index.ts'
+import { checkHandshake as checkGiven, labelOf as labelGiven, loadShapes as loadGiven, previewOf as previewGiven, valuesOf as valuesGiven, type Files } from '../src/browser.ts'
+import { HANDSHAKE, PEOPLE, SHARED, checkHandshake, labelOf, loadShapes, nameWords, previewOf, valuesOf, type Shapes, type Market, type Directory, type Named } from '../src/index.ts'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 const json = (path: string) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'))
-const knitting: Category = JSON.parse(readFileSync(new URL('knitting.json', import.meta.url), 'utf8'))
+const knitting: Market = JSON.parse(readFileSync(new URL('knitting.json', import.meta.url), 'utf8'))
 const lists = json('lists.json')
 
-/** The test category's files, with this checkout's People, and a checkout of them alone, for the Node entry to read. */
+/** The test market's files, with this checkout's People, and a checkout of them alone, for the Node entry to read. */
 const directory: Directory = {
   people: json('directory.json').people,
-  categories: [{ name: knitting.name, summary: knitting.summary, description: knitting.description, status: knitting.status, icon: knitting.icon, roles: knitting.roles }],
+  markets: [{ name: knitting.name, summary: knitting.summary, description: knitting.description, status: knitting.status, icon: knitting.icon, roles: knitting.roles }],
 }
 const labels = [PEOPLE, 'knitting/knitter', 'knitting/client']
-const given: Files = { directory, labels, lists, categories: [knitting] }
-const checkout = mkdtempSync(join(tmpdir(), 'categories-'))
+const given: Files = { directory, labels, lists, markets: [knitting] }
+const checkout = mkdtempSync(join(tmpdir(), 'shapes-'))
 after(() => rmSync(checkout, { recursive: true, force: true }))
-mkdirSync(join(checkout, 'categories'))
+mkdirSync(join(checkout, 'markets'))
 writeFileSync(join(checkout, 'lists.json'), JSON.stringify(lists))
 writeFileSync(join(checkout, 'directory.json'), JSON.stringify(directory))
 writeFileSync(join(checkout, 'labels.json'), JSON.stringify(labels))
-writeFileSync(join(checkout, 'categories/knitting.json'), JSON.stringify(knitting))
-const categories = loadCategories(checkout)
+writeFileSync(join(checkout, 'markets/knitting.json'), JSON.stringify(knitting))
+const shapes = loadShapes(checkout)
 const browser = loadGiven(given)
 
 type Method = 'checkEntry' | 'ask' | 'match'
 /** Every call the tests make on both entries, for the last tests to make again. */
 const calls: [Method, ...unknown[]][] = []
 /** A call on the Node entry and the browser entry, which must answer the same. */
-const both = <M extends Method>(method: M, ...args: Parameters<Categories[M]>): ReturnType<Categories[M]> => {
-  const call = (m: Categories) => (m[method] as (...a: unknown[]) => ReturnType<Categories[M]>)(...args)
-  const answer = call(categories)
+const both = <M extends Method>(method: M, ...args: Parameters<Shapes[M]>): ReturnType<Shapes[M]> => {
+  const call = (m: Shapes) => (m[method] as (...a: unknown[]) => ReturnType<Shapes[M]>)(...args)
+  const answer = call(shapes)
   assert.deepEqual(call(browser), answer, `${method} ${JSON.stringify(args)}: the entries answer differently`)
   // JSON turns undefined into null: a call with an argument left out is not made again.
   if (!args.includes(undefined)) calls.push([method, ...args])
   return answer
 }
-const check = (...args: Parameters<Categories['checkEntry']>) => both('checkEntry', ...args)
+const check = (...args: Parameters<Shapes['checkEntry']>) => both('checkEntry', ...args)
 /** A checkEntry on both entries with what JSON cannot carry, such as a hole or undefined: the last tests do not make it again. */
-const direct = (...args: Parameters<Categories['checkEntry']>) => {
-  const answer = categories.checkEntry(...args)
+const direct = (...args: Parameters<Shapes['checkEntry']>) => {
+  const answer = shapes.checkEntry(...args)
   assert.equal(browser.checkEntry(...args), answer)
   return answer
 }
-const ask = (...args: Parameters<Categories['ask']>) => both('ask', ...args)
+const ask = (...args: Parameters<Shapes['ask']>) => both('ask', ...args)
 const mine = (kind: string, body: unknown) => check(PEOPLE, kind, body)
 const askMine = (kind: string) => ask(PEOPLE, kind)
 const today = { today: '2026-11-17' }
@@ -125,40 +125,40 @@ const handshake = signedText(shake())
 const NARROW = 'JSON as hosts stores it: text with no half of a surrogate pair alone, whole numbers within 2^53, lists with no holes, plain objects, nothing undefined'
 const HANDSHAKE_TAKES = `${HANDSHAKE} takes the bytes of a handshake, as signed, in base64url without padding: signed text of { v, folder, key, time, handshake }, v 1, folder the giver's folder id, key the id of the giver's access key that signed it, 32 characters of lowercase hex, time whole milliseconds since 1970, and handshake whom it is for, shaped as a subject`
 
-test('the package reads a checkout: this one, by default or named, and the test category', () => {
-  const here = loadCategories()
+test('the package reads a checkout: this one, by default or named, and the test market', () => {
+  const here = loadShapes()
   assert.deepEqual(here.directory, json('directory.json'))
   assert.equal(here.directory.people.name, PEOPLE)
   assert.deepEqual(here.labels, json('labels.json'))
-  assert.deepEqual(categories.labels, labels)
+  assert.deepEqual(shapes.labels, labels)
   assert.deepEqual(here.lists, lists)
-  for (const { name } of here.directory.categories) assert.deepEqual(here.category(name), json(`categories/${name}.json`))
-  assert.deepEqual(loadCategories(ROOT).directory, here.directory)
-  assert.deepEqual(categories.directory, directory)
-  assert.deepEqual(categories.category(K), knitting)
-  assert.equal(categories.category('weaving'), undefined)
+  for (const { name } of here.directory.markets) assert.deepEqual(here.market(name), json(`markets/${name}.json`))
+  assert.deepEqual(loadShapes(ROOT).directory, here.directory)
+  assert.deepEqual(shapes.directory, directory)
+  assert.deepEqual(shapes.market(K), knitting)
+  assert.equal(shapes.market('weaving'), undefined)
 })
 
-test('the browser entry holds the same files, and needs each category the directory lists', () => {
-  assert.deepEqual(browser.directory, categories.directory)
-  assert.deepEqual(browser.labels, categories.labels)
-  assert.deepEqual(browser.category(K), categories.category(K))
-  assert.throws(() => loadGiven({ ...given, categories: [] }), { message: 'the directory lists knitting, but no categories/knitting.json was given' })
+test('the browser entry holds the same files, and needs each market the directory lists', () => {
+  assert.deepEqual(browser.directory, shapes.directory)
+  assert.deepEqual(browser.labels, shapes.labels)
+  assert.deepEqual(browser.market(K), shapes.market(K))
+  assert.throws(() => loadGiven({ ...given, markets: [] }), { message: 'the directory lists knitting, but no markets/knitting.json was given' })
   assert.equal(previewGiven, previewOf)
 })
 
 // Question 1: does this entry fit?
 
 test('the label, the kind and the body are named before any field', () => {
-  assert.equal(check('weaving/weaver', 'listing', {}), 'weaving is not a category in the directory')
+  assert.equal(check('weaving/weaver', 'listing', {}), 'weaving is not a market in the directory')
   assert.equal(check('knitting/seller', 'listing', {}), 'seller is not a role in knitting: its roles are knitter, client')
-  for (const label of ['knitting', 'knitting/knitter/hats', '', 'People']) assert.equal(check(label, 'listing', {}), `${label} is not a label: people, or <category>/<role>`)
+  for (const label of ['knitting', 'knitting/knitter/hats', '', 'People']) assert.equal(check(label, 'listing', {}), `${label} is not a label: people, or <market>/<role>`)
   assert.equal(check(KNITTER, 'offer', {}), 'offer is not a kind of entry: the kinds are listing, review, report and connection')
   assert.equal(check(KNITTER, 'listing', null), 'a listing is an object of its fields')
   assert.equal(check(KNITTER, 'listing', ['hat']), 'a listing is an object of its fields')
 })
 
-test('a listing may leave out any field, and holds only its category\'s, title and contact', () => {
+test('a listing may leave out any field, and holds only its market\'s, title and contact', () => {
   assert.equal(listing('knitter', {}), null)
   assert.equal(listing('knitter', { description: 'Hats', colour: 'red' }), 'a listing in knitting has no field colour')
   assert.equal(listing('knitter', { constructor: 'x' }), 'a listing in knitting has no field constructor')
@@ -297,10 +297,10 @@ test("photo: one of the files the entry names beside its body, by its SHA-256; l
   const named = 'photos names a file the entry does not name'
   for (const files of [undefined, [], [{ ...photo, sha256: 'f'.repeat(64) }], 'photos', { [photo.sha256]: photo }]) assert.equal(listing('knitter', { photos: [photo.sha256] }, files), named, JSON.stringify(files))
   assert.match(listing('knitter', { photos: [photo] }, [photo])!, /^photos takes a list of one or more, each different, each the SHA-256 of one of the files the entry names/)
-  // An entry may name files no field names; files is no word the format keeps, so a category may name a field files.
+  // An entry may name files no field names; files is no word the format keeps, so a market may name a field files.
   assert.equal(listing('client', { description: 'A hat like this' }, [photo]), null)
   assert.equal(listing('knitter', { files: [photo] }), 'a listing in knitting has no field files')
-  const filed = loadGiven({ ...given, categories: [{ ...knitting, listing: { ...knitting.listing, files: { type: 'text' } } }] })
+  const filed = loadGiven({ ...given, markets: [{ ...knitting, listing: { ...knitting.listing, files: { type: 'text' } } }] })
   assert.equal(filed.checkEntry(KNITTER, 'listing', { files: 'Two patterns, as PDF' }), null)
   for (const shop of ['https://example.com', 'http://example.com/shop?page=2#top', 'https://knit.example/']) assert.equal(listing('knitter', { shop }), null)
   for (const shop of ['example.com', 'https://', 'https://exa mple.com', 'ftp://example.com', 'https:// example.com']) {
@@ -358,7 +358,7 @@ test('a field with when is held only where the fields it names hold one of its v
   assert.equal(listing('knitter', { handover: ['shipped'], area: madrid }), 'area is only for a listing whose handover is in-person')
   assert.equal(listing('knitter', { handover: ['shipped', 'in-person'], area: madrid }), null)
 })
-test('a review holds a score and words, the same in every category, and names its subject', () => {
+test('a review holds a score and words, the same in every market, and names its subject', () => {
   const at = { folder: giver.folder, id: 'jumper' }
   for (const label of [KNITTER, CLIENT]) assert.equal(check(label, 'review', { subject, score: '8.5', text: 'Warm and well made.', listing: at }), null)
   assert.equal(check(CLIENT, 'review', { subject }), null)
@@ -368,7 +368,7 @@ test('a review holds a score and words, the same in every category, and names it
   for (const wrong of ['0', '11', '8.55', '-1', 8, { from: '7', to: '8' }, ['8']]) assert.equal(check(CLIENT, 'review', { subject, score: wrong }), score)
   assert.equal(`score takes ${ask(CLIENT, 'review').find((f) => f.name === 'score')!.takes}`, score)
   assert.equal(check(CLIENT, 'review', { subject, text: 7 }), 'text takes text')
-  // A category adds nothing to a review.
+  // A market adds nothing to a review.
   for (const name of ['onTime', 'again', 'kind', 'description']) assert.equal(check(CLIENT, 'review', { subject, [name]: 'yes' }), `a review in knitting has no field ${name}`)
   // A report holds words alone.
   assert.equal(check(CLIENT, 'report', { subject, text: 'The jumper was never sent.' }), null)
@@ -435,13 +435,13 @@ test('People holds connections and reports; a connection fits only there, a repo
   assert.equal(mine('connection', { subject: { folder: giver.folder } }), null)
   assert.equal(mine('connection', {}), `a connection names its subject: ${SUBJECT_TAKES}`)
   for (const name of ['text', 'name', 'proof', 'listing']) assert.equal(mine('connection', { subject, [name]: 'Old friends.' }), `a connection in People has no field ${name}`)
-  const there = 'a connection fits only in People: trust is about a person, not a role in a category'
+  const there = 'a connection fits only in People: trust is about a person, not a role in a market'
   for (const label of [KNITTER, CLIENT]) {
     assert.equal(check(label, 'connection', { subject }), there)
-    assert.throws(() => categories.ask(label, 'connection'), { message: there })
+    assert.throws(() => shapes.ask(label, 'connection'), { message: there })
   }
-  const listing = 'a listing fits only in a category profile: it offers or requests as a role in a category'
-  const review = 'a review fits only in a category profile: ratings stay in a category, and are about skill'
+  const listing = 'a listing fits only in a market profile: it offers or requests as a role in a market'
+  const review = 'a review fits only in a market profile: ratings stay in a market, and are about skill'
   assert.equal(mine('listing', { title: 'Merino hats' }), listing)
   assert.equal(mine('listing', {}), listing)
   assert.equal(mine('review', { subject, score: '9' }), review)
@@ -451,9 +451,9 @@ test('People holds connections and reports; a connection fits only there, a repo
   assert.deepEqual(askMine('report').map((f) => f.name), ['text'])
   assert.equal(askMine('report')[0]!.question, 'What is fake or a scam about it?')
   assert.deepEqual(askMine('connection'), [])
-  assert.throws(() => categories.ask(PEOPLE, 'listing'), { message: listing })
-  assert.throws(() => categories.ask(PEOPLE, 'review'), { message: review })
-  assert.throws(() => categories.ask(PEOPLE, 'vouch'), { message: 'vouch is not a kind of entry: the kinds are listing, review, report and connection' })
+  assert.throws(() => shapes.ask(PEOPLE, 'listing'), { message: listing })
+  assert.throws(() => shapes.ask(PEOPLE, 'review'), { message: review })
+  assert.throws(() => shapes.ask(PEOPLE, 'vouch'), { message: 'vouch is not a kind of entry: the kinds are listing, review, report and connection' })
 })
 
 // A handshake: the one the subject of a review or a report gave its writer.
@@ -731,9 +731,9 @@ test('two weekly answers are compared in the week of a given day', () => {
   // Madrid moves its clocks on 28 March 2027, New York on 14 March: in between, 15:00 in Madrid is 10:00 in New York, not 9:00.
   const madrid15 = { every: ['monday'], start: '15:00', zone: Z }
   const ny9 = { every: ['monday'], start: '09:00', end: '09:30', zone: 'America/New_York' }
-  assert.equal(categories.match(date, madrid15, ny9, { today: '2026-11-17' }), true)
-  assert.equal(categories.match(date, madrid15, ny9, { today: '2027-03-17' }), false)
-  assert.throws(() => categories.match(date, madrid15, ny9, { today: '17/11/2026' }), { message: 'today is "17/11/2026", and takes a day as YYYY-MM-DD' })
+  assert.equal(shapes.match(date, madrid15, ny9, { today: '2026-11-17' }), true)
+  assert.equal(shapes.match(date, madrid15, ny9, { today: '2027-03-17' }), false)
+  assert.throws(() => shapes.match(date, madrid15, ny9, { today: '17/11/2026' }), { message: 'today is "17/11/2026", and takes a day as YYYY-MM-DD' })
 })
 
 test('hours hold their start and not their end, each read in its zone', () => {
@@ -801,26 +801,26 @@ test("spots: the offer's are at least the request's", () => {
   // The same answers in a number by another name overlap, or not.
   assert.equal(match({ ...spots, name: 'rooms' }, '12', '3'), false)
   // A field with no name could be spots, so match throws rather than guess.
-  assert.throws(() => categories.match({ type: 'number' } as Named, '12', '3'), { message: 'match takes a field with its name, as ask gives it' })
+  assert.throws(() => shapes.match({ type: 'number' } as Named, '12', '3'), { message: 'match takes a field with its name, as ask gives it' })
 })
 
 test('text, a photo and a link are read, not matched', () => {
   for (const type of ['text', 'photo', 'link'] as const) assert.equal(match({ name: type, type }, 'a', 'b'), true)
 })
 
-// Question 3: what does this category ask this role?
+// Question 3: what does this market ask this role?
 
-test("a category asks a role its fields in order: title, description, the preview, the rest, each after the fields its when names, then contact", () => {
+test("a market asks a role its fields in order: title, description, the preview, the rest, each after the fields its when names, then contact", () => {
   assert.deepEqual(ask(KNITTER).map((f) => f.name), ['title', 'description', 'kind', 'photos', 'price', 'wearer', 'size', 'age', 'chest', 'footLength', 'yarns', 'deposit', 'spots', 'days', 'handover', 'area', 'meet', 'shipsTo', 'languages', 'shop', 'contact'])
   assert.deepEqual(ask(CLIENT).map((f) => f.name), ['title', 'description', 'kind', 'price', 'wearer', 'size', 'age', 'chest', 'footLength', 'yarns', 'due', 'handover', 'area', 'meet', 'languages', 'contact'])
   // Title, then description, come first even where the preview names description later, or the file holds it later.
   const late = { ...knitting, preview: ['kind', 'description'], listing: { kind: knitting.listing.kind!, description: knitting.listing.description! } }
-  assert.deepEqual(loadGiven({ ...given, categories: [late] }).ask(CLIENT).map((f) => f.name), ['title', 'description', 'kind', 'contact'])
-  // A category with no description still asks its title first.
+  assert.deepEqual(loadGiven({ ...given, markets: [late] }).ask(CLIENT).map((f) => f.name), ['title', 'description', 'kind', 'contact'])
+  // A market with no description still asks its title first.
   const bare = { ...knitting, preview: undefined, listing: { kind: knitting.listing.kind! } }
-  assert.deepEqual(loadGiven({ ...given, categories: [bare] }).ask(CLIENT).map((f) => f.name), ['title', 'kind', 'contact'])
-  assert.throws(() => categories.ask('knitting/seller'), { message: 'seller is not a role in knitting: its roles are knitter, client' })
-  assert.throws(() => categories.ask('knitting'), { message: 'knitting is not a label: people, or <category>/<role>' })
+  assert.deepEqual(loadGiven({ ...given, markets: [bare] }).ask(CLIENT).map((f) => f.name), ['title', 'kind', 'contact'])
+  assert.throws(() => shapes.ask('knitting/seller'), { message: 'seller is not a role in knitting: its roles are knitter, client' })
+  assert.throws(() => shapes.ask('knitting'), { message: 'knitting is not a label: people, or <market>/<role>' })
 })
 
 test("each field comes with its words: the role's, or else the field's, or else its label, or else its name in words", () => {
@@ -867,7 +867,7 @@ test("each field comes with its words: the role's, or else the field's, or else 
   assert.equal(client.kind!.takes, 'a list of one or more, each different, each one of jumper, cardigan, scarf, hat, socks')
   assert.equal(client.kind!.several, true)
   assert.deepEqual(client.size!.when, knitting.listing.size!.when)
-  // A review asks the same in every category, by any role.
+  // A review asks the same in every market, by any role.
   for (const label of [KNITTER, CLIENT]) {
     const review = by(label, 'review')
     assert.equal(review.score!.question, 'How did it go, from 1 to 10?')
@@ -876,7 +876,7 @@ test("each field comes with its words: the role's, or else the field's, or else 
   }
 })
 
-test("previewOf gives a category's preview, or else price, then its place fields, of those it has", () => {
+test("previewOf gives a market's preview, or else price, then its place fields, of those it has", () => {
   assert.deepEqual(previewOf(knitting), knitting.preview)
   const { preview: _preview, ...none } = knitting
   assert.deepEqual(previewOf(none), ['price', 'area'])
@@ -905,10 +905,10 @@ test('a name in words reads as people write it, and every shared field has a lab
 test('the package imports only its own files and Node\'s, and depends on nothing', () => {
   const src = fileURLToPath(new URL('../src/', import.meta.url))
   const importsOf = (name: string) => [...readFileSync(join(src, name), 'utf8').matchAll(/^(?:import|export)\b[^;'"]*?\bfrom\s+'([^']+)'/gms)].map(([, from]) => from)
-  assert.deepEqual(readdirSync(src).sort(), ['browser.ts', 'categories.ts', 'index.ts'])
-  assert.deepEqual(importsOf('categories.ts'), [])
-  assert.deepEqual(new Set(importsOf('browser.ts')), new Set(['./categories.ts']))
-  assert.deepEqual(new Set(importsOf('index.ts')), new Set(['node:fs', 'node:path', 'node:url', './categories.ts']))
+  assert.deepEqual(readdirSync(src).sort(), ['browser.ts', 'index.ts', 'shapes.ts'])
+  assert.deepEqual(importsOf('shapes.ts'), [])
+  assert.deepEqual(new Set(importsOf('browser.ts')), new Set(['./shapes.ts']))
+  assert.deepEqual(new Set(importsOf('index.ts')), new Set(['node:fs', 'node:path', 'node:url', './shapes.ts']))
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
   for (const key of ['dependencies', 'peerDependencies', 'optionalDependencies', 'bundleDependencies']) assert.equal(pkg[key], undefined, key)
 })
@@ -920,30 +920,30 @@ test('a suggestion never changes what fits or what matches: checkEntry and match
   delete plain.handshake
   for (const field of Object.values(plain.listing)) delete field.ask
   assert.ok(JSON.stringify(plain).length < JSON.stringify(knitting).length / 2)
-  const bare = loadGiven({ ...given, categories: [plain] })
+  const bare = loadGiven({ ...given, markets: [plain] })
   // Every checkEntry above.
-  const entries = calls.filter(([method]) => method === 'checkEntry') as ['checkEntry', ...Parameters<Categories['checkEntry']>][]
+  const entries = calls.filter(([method]) => method === 'checkEntry') as ['checkEntry', ...Parameters<Shapes['checkEntry']>][]
   assert.ok(entries.length > 300)
-  for (const [, ...args] of entries) assert.equal(bare.checkEntry(...args), categories.checkEntry(...args), JSON.stringify(args))
+  for (const [, ...args] of entries) assert.equal(bare.checkEntry(...args), shapes.checkEntry(...args), JSON.stringify(args))
   // match, on each field as ask gives it to each role, with its suggestions and then as ask gives it with
   // them taken out, over each pair of that field's answers in the listings above that fit, by either role.
   const answers: { [name: string]: unknown[] } = {}
   for (const [, label, kind, body, files] of entries) {
-    if (kind !== 'listing' || categories.checkEntry(label, kind, body, files) !== null) continue
+    if (kind !== 'listing' || shapes.checkEntry(label, kind, body, files) !== null) continue
     for (const [name, value] of Object.entries(body as object)) if (!(answers[name] ??= []).some((other) => JSON.stringify(other) === JSON.stringify(value))) answers[name].push(value)
   }
   let [fields, worded, pairs, met] = [0, 0, 0, 0]
   const compared: { [type: string]: number } = {}
   for (const label of [KNITTER, CLIENT]) {
     const plainly = bare.ask(label)
-    for (const field of categories.ask(label)) {
+    for (const field of shapes.ask(label)) {
       const stripped = plainly.find((f) => f.name === field.name)!
       fields++
       if (stripped.question !== field.question || stripped.label !== field.label) worded++
       for (const a of answers[field.name] ?? []) {
         for (const b of answers[field.name] ?? []) {
-          const answer = categories.match(field, a, b, today)
-          assert.equal(categories.match(stripped, a, b, today), answer, `${label} ${field.name} ${JSON.stringify([a, b])}`)
+          const answer = shapes.match(field, a, b, today)
+          assert.equal(shapes.match(stripped, a, b, today), answer, `${label} ${field.name} ${JSON.stringify([a, b])}`)
           pairs++
           if (answer) met++
           compared[field.type] = (compared[field.type] ?? 0) + 1
@@ -964,6 +964,6 @@ test('the browser entry answers every call with code from strings disallowed, as
   })
   assert.equal(run.status, 0, run.stderr)
   assert.ok(calls.length > 300)
-  const expected = calls.map(([method, ...args]) => (categories[method] as (...a: unknown[]) => unknown)(...args))
+  const expected = calls.map(([method, ...args]) => (shapes[method] as (...a: unknown[]) => unknown)(...args))
   assert.deepEqual(JSON.parse(run.stdout), JSON.parse(JSON.stringify(expected)))
 })

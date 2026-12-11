@@ -1,10 +1,10 @@
 {
   "people": {
     "name": "people",
-    "summary": "Your one profile in no category, where you connect with people you know.",
+    "summary": "Your one profile in no market, where you connect with people you know.",
     "description": "Trust is about a person, so it lives here."
   },
-  "categories": [
+  "markets": [
     {
       "name": "goods-selling",
       "summary": "Buy and sell everyday things, new or used.",

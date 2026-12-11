@@ -21,12 +21,12 @@
       }
     },
     "photos": { "type": "photo", "several": true, "roles": ["seller"], "ask": { "label": "Photos", "question": "Any photos of it?" } },
-    "department": {
+    "category": {
       "type": "choice",
       "values": ["clothing", "electronics", "home", "garden", "sports", "books", "kids"],
       "ask": {
-        "label": "Department",
-        "question": "Which department?",
+        "label": "Category",
+        "question": "Which category?",
         "hint": "Children's clothes and shoes are clothing. Leave it out when none fits.",
         "labels": { "home": "home, furniture and appliances", "garden": "garden and tools", "sports": "sports and bikes", "books": "books, music and games", "kids": "kids and baby" }
       }
@@ -34,7 +34,7 @@
     "kind": {
       "type": "choice",
       "values": ["clothes", "shoes", "accessories"],
-      "when": { "department": ["clothing"] },
+      "when": { "category": ["clothing"] },
       "ask": { "label": "Kind", "question": "Clothes, shoes or accessories?", "labels": { "accessories": "bags and accessories" } }
     },
     "condition": {
@@ -138,5 +138,5 @@
       }
     }
   },
-  "preview": ["photos", "department", "kind", "condition", "price", "wearer", "size", "age", "footLength", "area"]
+  "preview": ["photos", "category", "kind", "condition", "price", "wearer", "size", "age", "footLength", "area"]
 }

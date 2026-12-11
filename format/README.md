@@ -1,6 +1,6 @@
 # Format
 
-The standard for what entries hold in every Forest category, and in People. How an entry is signed
+The standard for what entries hold in every Forest market, and in People. How an entry is signed
 and stored is the standards': [hosts](https://github.com/foundationforest/standards/blob/main/hosts/README.md)
 for folders, entries and files,
 [conversations](https://github.com/foundationforest/standards/blob/main/conversations/README.md) for
@@ -11,24 +11,24 @@ here, checks its body.
 
 ## What it is
 
-An entry holds answers. A category file holds rules and suggestions about them:
+An entry holds answers. A market file holds rules and suggestions about them:
 
-- A **rule** is checked, by [`check.sh`](check.sh) on a category file or by `checkEntry` on an
+- A **rule** is checked, by [`check.sh`](check.sh) on a market file or by `checkEntry` on an
   entry, which refuses one that breaks it.
-- A **suggestion**, under `ask` or in a category's `handshake` line, says how to ask or what to show.
-  Any program may ignore it, it may change at any time, even in a live category, and no entry is
+- A **suggestion**, under `ask` or in a market's `handshake` line, says how to ask or what to show.
+  Any program may ignore it, it may change at any time, even in a live market, and no entry is
   checked against it.
 
-A category holds the stored form: one way to write each thing. Anything that can be worked out from
+A market holds the stored form: one way to write each thing. Anything that can be worked out from
 it is a view, and belongs to the program that shows it; where a view would not be an exact
 conversion, the entry holds what the person said. The test for anything an entry holds: would two
-apps need to agree on it to read each other's entries? If not, it stays out. A category file also
+apps need to agree on it to read each other's entries? If not, it stays out. A market file also
 holds its own words, its summary, its icon and which fields come first, since no app knows a
-category by name.
+market by name.
 
-## A category file
+## A market file
 
-`categories/<name>.json` holds these keys and no others:
+`markets/<name>.json` holds these keys and no others:
 
 | Key | Holds |
 |---|---|
@@ -36,18 +36,18 @@ category by name.
 | `summary` | What the dealing is: at most 80 characters. |
 | `description` | Optional: more. |
 | `status` | `beta` or `live` (Status). |
-| `icon` | Optional: an icon in [`icons.json`](icons.json), no other category's, so a list tells each apart. |
+| `icon` | Optional: an icon in [`icons.json`](icons.json), no other market's, so a list tells each apart. |
 | `roles` | Each `{ "role", "listings" }`, each role once: a word spelled as a name is, and `offers` or `requests`. |
 | `listing` | A listing's fields, by name. |
 | `preview` | Optional: the listing fields that matter first, after `title` and `description`. Left out: `price`, then the place fields, of those it has. |
 | `handshake` | Optional, a suggestion: when a handshake makes sense here, at most 120 characters, since an app shows it where people deal. |
 
-Every text a category file holds, and each value of a shared list and its words, is one line, not
+Every text a market file holds, and each value of a shared list and its words, is one line, not
 only spaces. Every list it holds has one or more items, each different; a `when`, a `start` and a
 role's words under `as` are never empty, and a shared list has one or more values.
 
 A field's name is a lowercase letter, then letters and digits, at most 64; never `title` or
-`contact`, which every listing may hold. Where a category has them, `description` is one text,
+`contact`, which every listing may hold. Where a market has them, `description` is one text,
 `price` one price and `spots` one number with no unit, since programs read them by name. The
 shortest field is `{ "type": "text" }`.
 
@@ -57,7 +57,7 @@ A field's **rules**:
 - `several`: `true` for a list of answers, or the roles that answer with one, such as `["buyer"]`,
   among the field's own. A buyer may take several sizes, but a coat has one, and a seller who
   ticked them all would match every buyer. Never on a price: another price is another listing.
-- `roles`: the roles whose listings hold it, each a role of the category's. Left out: all.
+- `roles`: the roles whose listings hold it, each a role of the market's. Left out: all.
 - `when`: it applies only when each choice field named holds one of the values listed, such as
   `{ "kind": ["socks"] }`; its roles must be among the named field's, or it could never apply. A
   field with several answers counts when any does. Never in a loop, which no form could ask.
@@ -67,7 +67,7 @@ A field's **rules**:
 - `hourly: true`, only on a price that may be per hour.
 
 Its **suggestions**, under `ask`, are checked only for being well formed: each key on the type it
-opens, each role one the category has, each label for one of the field's values.
+opens, each role one the market has, each label for one of the field's values.
 
 - `label`: two or three words, for a value or a filter. Left out: the name in words.
 - `question`, and a `hint`. Left out, the question is the label.
@@ -136,7 +136,7 @@ time moves one zone against another.
 
 A listing's **spots** is how many places an offer has, or how many people a request is for: one
 whole number from 0 as decimal text, `"0"` when full. Spots match when the offer's are at least the
-request's. Capacity has one home, whatever the category, so a booking, once there is one, counts
+request's. Capacity has one home, whatever the market, so a booking, once there is one, counts
 down one field.
 
 **photo**: one of the files the entry names, by the SHA-256 of its bytes in lowercase hex. An entry
@@ -153,14 +153,14 @@ about cannot erase it. Its body is a JSON object:
 
 | Kind | Fits in | Says | Its body may hold |
 |---|---|---|---|
-| listing | a category profile | an offer or a request, as the role's `listings` says | the category's fields, `title`, `contact` |
-| review | a category profile | how a deal with its subject went | `subject`, `listing`, `score`, `text`, `handshake` |
+| listing | a market profile | an offer or a request, as the role's `listings` says | the market's fields, `title`, `contact` |
+| review | a market profile | how a deal with its subject went | `subject`, `listing`, `score`, `text`, `handshake` |
 | report | any profile | "This profile is fake or a scam." | `subject`, `text`, `handshake` |
 | connection | People | "We know each other." | `subject` |
 
 `checkEntry` refuses a kind where it does not fit, and a field not in its row. A review, a report
 and a connection must hold `subject`; anything else may be left out. A review is the same in every
-category: a category adds nothing to it. A body is JSON as hosts stores it, and `checkEntry` refuses
+market: a market adds nothing to it. A body is JSON as hosts stores it, and `checkEntry` refuses
 what hosts would: half of a surrogate pair alone in text, a number that is not whole or is beyond
 2^53, a hole in a list, an object that is not plain, and anything undefined.
 
@@ -182,10 +182,10 @@ to `"10"`, at most one decimal; `text` is the writer's words.
 
 ## People and connections
 
-People is each person's one profile in no category, where they connect with
+People is each person's one profile in no market, where they connect with
 people they know: trust is about a person, not a role, so it lives here, while ratings stay in a
-category and are about skill. [`directory.json`](../directory.json) holds its name and words, beside
-the categories. It holds connections and reports, and nothing else. A connection holds its subject
+market and are about skill. [`directory.json`](../directory.json) holds its name and words, beside
+the markets. It holds connections and reports, and nothing else. A connection holds its subject
 alone: what one person calls the other stays out of it.
 
 ## The handshake
@@ -231,48 +231,48 @@ What needs a key, or other entries, is each index's:
   is the index's call: this page never requires one.
 - How many entries one writer may count toward one subject is the index's call too.
 - An entry whose subject is its own writer, by folder or by profile id, is refused.
-- A review's subject is a profile in the writer's category, and its listing belongs to the subject
-  or the writer, in the review's category.
+- A review's subject is a profile in the writer's market, and its listing belongs to the subject
+  or the writer, in the review's market.
 - A connection's subject is a People profile, which an entry cannot show, and a connection counts
   only when both people hold one about each other.
 
 ## Labels
 
-Each profile has a label: `<category>/<role>`, or `people` for People. [`labels.json`](../labels.json)
-lists every label there has ever been: `people`, then each `<category>/<role>` in the order added,
-the new ones of a change by category name, A to Z, each category's roles in file order. It is for
+Each profile has a label: `<market>/<role>`, or `people` for People. [`labels.json`](../labels.json)
+lists every label there has ever been: `people`, then each `<market>/<role>` in the order added,
+the new ones of a change by market name, A to Z, each market's roles in file order. It is for
 adding up what was said of a person across all their profiles, so it keeps a renamed or removed
-category's labels: one left out would leave a reported profile out.
+market's labels: one left out would leave a reported profile out.
 
 ## Status
 
-A category starts as beta, and `check.sh` fails on one new against main and already live. A beta
-category may change in any way. Once live, it never goes back, and only grows on its rules
-(Promise 1): against main, `check.sh` fails on the category gone; a role gone, or its `listings`
+A market starts as beta, and `check.sh` fails on one new against main and already live. A beta
+market may change in any way. Once live, it never goes back, and only grows on its rules
+(Promise 1): against main, `check.sh` fails on the market gone; a role gone, or its `listings`
 changed; a field gone; its type, unit or `several` changed, for any role; a value or `hourly`
-gone; its `roles` narrowed; or a `when` added or narrowed. A live category that must break becomes
-a new category, with a new name.
+gone; its `roles` narrowed; or a `when` added or narrowed. A live market that must break becomes
+a new market, with a new name.
 
 ## From a program
 
-`format/` is a private npm package, `@foundationforest/categories`. Link it from a categories
-checkout (`"file:../categories/format"`) after `npm ci && npm run build` there. It has no
-dependencies: `categories.ts` imports nothing, the browser entry imports only it, and the Node
+`format/` is a private npm package, `@foundationforest/shapes`. Link it from a shapes
+checkout (`"file:../shapes/format"`) after `npm ci && npm run build` there. It has no
+dependencies: `shapes.ts` imports nothing, the browser entry imports only it, and the Node
 entry adds Node's own `fs`, `path` and `url`. It makes no code from strings, so it runs where a
 content security policy forbids eval.
 
 ```ts
-import { PEOPLE, checkHandshake, labelOf, loadCategories, valuesOf } from '@foundationforest/categories'
+import { PEOPLE, checkHandshake, labelOf, loadShapes, valuesOf } from '@foundationforest/shapes'
 
-const categories = loadCategories() // the checkout it sits in, or loadCategories(dir)
-categories.checkEntry('knitting/client', 'listing', body, files) // null, or why it does not fit
-categories.checkEntry(PEOPLE, 'connection', { subject: { folder } })
-categories.ask('knitting/client') // a listing's fields to ask, in order; ask(label, 'review') a review's
-categories.match(field, a, b) // a is the offer's
-categories.labels // labels.json
+const shapes = loadShapes() // the checkout it sits in, or loadShapes(dir)
+shapes.checkEntry('knitting/client', 'listing', body, files) // null, or why it does not fit
+shapes.checkEntry(PEOPLE, 'connection', { subject: { folder } })
+shapes.ask('knitting/client') // a listing's fields to ask, in order; ask(label, 'review') a review's
+shapes.match(field, a, b) // a is the offer's
+shapes.labels // labels.json
 checkHandshake(bytes) // one handshake on its own: null, or why it is none
-valuesOf(field, categories.lists) // a choice's values
-labelOf(field, 'es', categories.lists) // "Spanish"
+valuesOf(field, shapes.lists) // a choice's values
+labelOf(field, 'es', shapes.lists) // "Spanish"
 ```
 
 `checkEntry` answers with the first thing that does not fit, in plain words. `ask` gives the fields
@@ -283,15 +283,15 @@ the role's over the field's over the type's own (a place at 5 km, a date as a da
 number as one, a price as a total); a choice's `choices`, each value with how it reads; `each` where
 a price is for one spot; and `takes`, how its answer is written, as `checkEntry` says it. `match`
 takes a field with its name, as `ask` gives it, since spots is known by name, and `{ today }`. A web
-page imports `@foundationforest/categories/browser` and passes the files:
-`loadCategories({ directory, labels, lists, categories })`. How an answer reads in English, for a
-screen, and the line an app shows where a category has no `handshake` of its own, are
+page imports `@foundationforest/shapes/browser` and passes the files:
+`loadShapes({ directory, labels, lists, markets })`. How an answer reads in English, for a
+screen, and the line an app shows where a market has no `handshake` of its own, are
 [`wording/`](../wording/)'s.
 
 ## Promises
 
-1. **A live category only grows, and so does a shared list.** `check.sh` fails on any change to a
-   category file or a shared list that, against main, would stop something already posted from
+1. **A live market only grows, and so does a shared list.** `check.sh` fails on any change to a
+   market file or a shared list that, against main, would stop something already posted from
    fitting, change what a profile is, or take a value from a shared list.
 2. **A label is for good.** `check.sh` fails when a label on main leaves `labels.json`.
 3. **A suggestion never changes what fits or what matches.** `checkEntry` and `match` read no `ask`

@@ -1,4 +1,4 @@
-// What format/check.sh runs; its comment says what is checked. The category files are checked as they
+// What format/check.sh runs; its comment says what is checked. The market files are checked as they
 // are, so they are read as any and every step guards what it reads.
 
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
@@ -6,10 +6,10 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
 import { Ajv2020, type ErrorObject } from 'ajv/dist/2020.js'
-import { FIELD_TYPES, PEOPLE, SHARED, UNITS, WAYS, type People } from '../src/categories.ts'
+import { FIELD_TYPES, PEOPLE, SHARED, UNITS, WAYS, type People } from '../src/shapes.ts'
 
 // The checkout to check: this one, or the one its first argument names, as the tests do. The second
-// names a copy of main's categories/, lists.json and labels.json to compare with, as check.sh makes
+// names a copy of main's markets/, lists.json and labels.json to compare with, as check.sh makes
 // one; without it, nothing is compared.
 const ROOT = process.argv[2] ?? fileURLToPath(new URL('../../', import.meta.url))
 const MAIN = process.argv[3]
@@ -49,11 +49,11 @@ const LINE = /^[^\r\n]*\S[^\r\n]*$/
 // the field's properties.
 const ajv = new Ajv2020({ allErrors: true, strict: true, strictRequired: false })
 const lists = readJson('lists.json')
-const schema = readJson('format/category.schema.json')
+const schema = readJson('format/market.schema.json')
 const icons = readJson('format/icons.json')
 if (lists === undefined || schema === undefined || icons === undefined) finish()
-const validateCategory = ajv.compile(schema)
-// The Phosphor icons a category may name, pinned in format/icons.json, so the check reads nothing over
+const validateMarket = ajv.compile(schema)
+// The Phosphor icons a market may name, pinned in format/icons.json, so the check reads nothing over
 // the network.
 const iconNames = new Set<unknown>(Array.isArray(icons.icons) ? icons.icons : [])
 if (iconNames.size === 0) report('format/icons.json', 'holds no list of icons')
@@ -75,10 +75,10 @@ const valuesOf = (field: any, from: any = lists): unknown[] =>
   typeof field?.values === 'string' ? (isObject(from) && isObject(from[field.values]) ? Object.keys(from[field.values]) : []) : list(field?.values)
 
 // The types, the units, the ways and the names every listing may hold are the
-// package's (src/categories.ts). The schema lists them too, for anyone who reads it alone; each must agree.
+// package's (src/shapes.ts). The schema lists them too, for anyone who reads it alone; each must agree.
 const agree = (what: string, schemaList: unknown, packageList: readonly string[]) => {
   if (!isDeepStrictEqual(schemaList, [...packageList])) {
-    report('format/category.schema.json', `its ${what} (${list(schemaList).join(', ')}) differ from the ones in src/categories.ts (${packageList.join(', ')})`)
+    report('format/market.schema.json', `its ${what} (${list(schemaList).join(', ')}) differ from the ones in src/shapes.ts (${packageList.join(', ')})`)
   }
 }
 agree('types', schema.$defs?.field?.properties?.type?.enum, FIELD_TYPES)
@@ -90,7 +90,7 @@ agree('names a listing field may not take', schema.properties?.listing?.property
 const PLAIN: { [schemaPath: string]: string } = {
   '#/$defs/word/pattern': 'must be lowercase letters, digits and single hyphens',
   '#/$defs/line/pattern': 'must be one line of text, not only spaces',
-  '#/properties/summary/maxLength': 'must be at most 80 characters: an app shows it where someone picks a category',
+  '#/properties/summary/maxLength': 'must be at most 80 characters: an app shows it where someone picks a market',
   '#/properties/handshake/maxLength': 'must be at most 120 characters: an app shows it where someone deals',
   '#/properties/listing/properties/description/not': 'must not hold "several": description is a shared name, and a listing holds one',
   '#/properties/listing/properties/description/properties/type/const': 'must be "text": description is a shared name, a listing\'s main text',
@@ -115,7 +115,7 @@ function say(e: ErrorObject): string {
   const at = e.instancePath || 'the file'
   if (e.propertyName !== undefined) {
     const name = JSON.stringify(e.propertyName)
-    if (e.keyword === 'not') return `${at}: ${name} is a field every listing may hold: format/README.md defines it, and no category lists it`
+    if (e.keyword === 'not') return `${at}: ${name} is a field every listing may hold: format/README.md defines it, and no market lists it`
     return `${at}: ${name} is not a field name: a lowercase letter, then letters and digits, at most 64 characters`
   }
   const field = FIELD.test(e.instancePath)
@@ -142,37 +142,37 @@ const repeats = (e: ErrorObject) => e.keyword === 'if' || e.keyword === 'propert
 /** The keys a start may hold, by type, since each opens one type's input. */
 const STARTS: { [type: string]: string[] } = { place: ['radiusKm'], date: ['way', 'hours'], number: ['range'], price: ['per'] }
 
-// 1 and 2: each category file.
-const files = existsSync(root('categories')) ? readdirSync(root('categories')).filter((f) => f.endsWith('.json')).sort() : []
-const categories: any[] = []
-/** Each category file read, by its name: the file's, without .json. */
+// 1 and 2: each market file.
+const files = existsSync(root('markets')) ? readdirSync(root('markets')).filter((f) => f.endsWith('.json')).sort() : []
+const markets: any[] = []
+/** Each market file read, by its name: the file's, without .json. */
 const byName = new Map<string, any>()
 for (const file of files) {
-  const where = `categories/${file}`
-  const category = readJson(where)
-  if (category === undefined) continue
-  categories.push(category)
-  byName.set(file.slice(0, -'.json'.length), category)
-  const errors = validateCategory(category) ? [] : validateCategory.errors!
+  const where = `markets/${file}`
+  const market = readJson(where)
+  if (market === undefined) continue
+  markets.push(market)
+  byName.set(file.slice(0, -'.json'.length), market)
+  const errors = validateMarket(market) ? [] : validateMarket.errors!
   for (const e of errors) if (!repeats(e)) report(where, say(e))
 
-  if (typeof category?.name === 'string' && `${category.name}.json` !== file) report(where, `its name is "${category.name}", so it must be categories/${category.name}.json`)
-  if (category?.name === PEOPLE) report(where, `/name: "${PEOPLE}" is People's label, the profile in no category, so no category takes it`)
-  if (typeof category?.icon === 'string' && !iconNames.has(category.icon)) report(where, `/icon: "${category.icon}" is not a Phosphor icon: format/icons.json lists them`)
-  const words: unknown[] = Array.isArray(category?.roles) ? category.roles.map((r: any) => r?.role) : []
+  if (typeof market?.name === 'string' && `${market.name}.json` !== file) report(where, `its name is "${market.name}", so it must be markets/${market.name}.json`)
+  if (market?.name === PEOPLE) report(where, `/name: "${PEOPLE}" is People's label, the profile in no market, so no market takes it`)
+  if (typeof market?.icon === 'string' && !iconNames.has(market.icon)) report(where, `/icon: "${market.icon}" is not a Phosphor icon: format/icons.json lists them`)
+  const words: unknown[] = Array.isArray(market?.roles) ? market.roles.map((r: any) => r?.role) : []
   for (const word of new Set(words.filter((w, i) => typeof w === 'string' && words.indexOf(w) !== i))) report(where, `the role "${word}" is listed twice`)
   const isRole = (at: string, role: unknown) => {
     if (typeof role === 'string' && !words.includes(role)) report(where, `${at}: "${role}" is not a role here: the roles are ${words.join(', ')}`)
   }
 
   const at = '/listing'
-  const block = category?.listing
+  const block = market?.listing
   if (isObject(block)) {
     for (const [name, field] of Object.entries<any>(block)) {
       if (!isObject(field)) continue
       const here = `${at}/${name}`
       for (const role of list(field.roles)) isRole(`${here}/roles`, role)
-      // several by role: each a role of the category's, and one the field is for, or it could never hold a list.
+      // several by role: each a role of the market's, and one the field is for, or it could never hold a list.
       for (const role of list(field.several)) {
         isRole(`${here}/several`, role)
         if (words.includes(role) && Array.isArray(field.roles) && !field.roles.includes(role)) report(where, `${here}/several: "${role}" is not a role ${name} is for: its roles are ${field.roles.join(', ')}`)
@@ -182,7 +182,7 @@ for (const file of files) {
       }
       const values = valuesOf(field)
 
-      // ask: each key for the type it opens, each role one of the category's, each label for a value.
+      // ask: each key for the type it opens, each role one of the market's, each label for a value.
       const ask = isObject(field.ask) ? field.ask : {}
       for (const [key, type] of [['long', 'text'], ['labels', 'choice']] as const) {
         if (Object.hasOwn(ask, key) && field.type !== type) report(where, `${here}/ask: "${key}" is only for a ${type} field`)
@@ -230,18 +230,18 @@ for (const file of files) {
     }
     for (const name of Object.keys(block)) visit(name, [])
   }
-  // preview: each name one of the category's listing fields.
-  const listingNames = isObject(category?.listing) ? Object.keys(category.listing) : []
-  for (const name of list(category?.preview)) {
+  // preview: each name one of the market's listing fields.
+  const listingNames = isObject(market?.listing) ? Object.keys(market.listing) : []
+  for (const name of list(market?.preview)) {
     if (typeof name === 'string' && !listingNames.includes(name)) report(where, `/preview: "${name}" is not a field in "listing": the fields are ${listingNames.join(', ')}`)
   }
 }
-// icon: no two categories the same, so a list of them tells each apart.
+// icon: no two markets the same, so a list of them tells each apart.
 const byIcon = new Map<unknown, string[]>()
-for (const [name, category] of byName) if (typeof category?.icon === 'string') byIcon.set(category.icon, [...(byIcon.get(category.icon) ?? []), name])
+for (const [name, market] of byName) if (typeof market?.icon === 'string') byIcon.set(market.icon, [...(byIcon.get(market.icon) ?? []), name])
 for (const [icon, names] of byIcon) {
   for (const name of names.length > 1 ? names : []) {
-    report(`categories/${name}.json`, `/icon: "${icon}" is also the icon of ${or(names.filter((other) => other !== name), 'and')}: no two categories share one, so a list of them tells each apart`)
+    report(`markets/${name}.json`, `/icon: "${icon}" is also the icon of ${or(names.filter((other) => other !== name), 'and')}: no two markets share one, so a list of them tells each apart`)
   }
 }
 
@@ -262,8 +262,8 @@ const labelsIn = (read: unknown): string[] => list(read).filter((label): label i
 const labelsMain = MAIN === undefined ? undefined : labelsIn(readIn(MAIN, 'labels.json'))
 if (MAIN !== undefined) {
   const readMain = (path: string): any => readIn(MAIN, path)
-  const mainFiles = existsSync(join(MAIN, 'categories')) ? readdirSync(join(MAIN, 'categories')).filter((f) => f.endsWith('.json')).sort() : []
-  const onMain = new Map(mainFiles.map((file) => [file.slice(0, -'.json'.length), readMain(`categories/${file}`)]))
+  const mainFiles = existsSync(join(MAIN, 'markets')) ? readdirSync(join(MAIN, 'markets')).filter((f) => f.endsWith('.json')).sort() : []
+  const onMain = new Map(mainFiles.map((file) => [file.slice(0, -'.json'.length), readMain(`markets/${file}`)]))
   const listsMain = readMain('lists.json')
 
   // A shared list only grows: each list and each value in it stays, so every answer given from it still fits.
@@ -282,28 +282,28 @@ if (MAIN !== undefined) {
     }
   }
 
-  for (const [name, category] of byName) {
-    if (category?.status === 'live' && !onMain.has(name)) report(`categories/${name}.json`, 'is new and live: a category starts as beta; live is a promise made after it has been tried')
+  for (const [name, market] of byName) {
+    if (market?.status === 'live' && !onMain.has(name)) report(`markets/${name}.json`, 'is new and live: a market starts as beta; live is a promise made after it has been tried')
   }
 
-  // Each category live on main only grows, on its rules: whatever was posted in it still fits, and every
+  // Each market live on main only grows, on its rules: whatever was posted in it still fits, and every
   // profile stays what it is. Its suggestions, under ask and its handshake line, and its summary,
   // description, icon and preview may change in any way.
-  const words = (category: any): unknown[] => list(category?.roles).map((r: any) => r?.role)
+  const words = (market: any): unknown[] => list(market?.roles).map((r: any) => r?.role)
   for (const [name, was] of onMain) {
     if (was?.status !== 'live') continue
     live++
-    const where = `categories/${name}.json, live on main`
+    const where = `markets/${name}.json, live on main`
     const broke = (error: string) => {
       report(where, error)
-      notes.add('A category live on main only grows: one that must break becomes a new category, with a new name.')
+      notes.add('A market live on main only grows: one that must break becomes a new market, with a new name.')
     }
     const now = byName.get(name)
     if (now === undefined) {
-      broke('is gone: its profiles, and all they posted, would be left with no category')
+      broke('is gone: its profiles, and all they posted, would be left with no market')
       continue
     }
-    if (now?.status === 'beta') broke('/status is beta: a live category never goes back')
+    if (now?.status === 'beta') broke('/status is beta: a live market never goes back')
 
     // Roles: each one still here, its listings what they were, or each profile in it changes what it is.
     const nowRoles = list(now?.roles)
@@ -350,7 +350,7 @@ if (MAIN !== undefined) {
         }
         if (field.hourly === true && is.hourly !== true) broke(`${at}/hourly is gone: ${posted} whose ${key} is per hour would stop fitting`)
         if (is.unit !== field.unit) broke(`${at}/unit is ${is.unit ?? 'none'}, and ${field.unit ?? 'none'} on main: ${posted} that hold ${key} would keep their number and change its meaning`)
-        // roles: the roles it applied to, which a role gone from the category, said above, leaves.
+        // roles: the roles it applied to, which a role gone from the market, said above, leaves.
         const wasFor = list(field.roles ?? words(was))
         const nowFor = list(is.roles ?? words(now))
         for (const role of wasFor) {
@@ -374,40 +374,40 @@ if (MAIN !== undefined) {
   }
 }
 
-// 4: once every category passes, directory.json and directory.md, from the category files and People's
+// 4: once every market passes, directory.json and directory.md, from the market files and People's
 // words below; and labels.json, every label there has ever been: people first, then main's in main's
-// order, then each new here, by category name, A to Z, each category's roles in file order. A label on main gone here is written
+// order, then each new here, by market name, A to Z, each market's roles in file order. A label on main gone here is written
 // back, and fails: the list is for adding up what was said of a person across all their profiles, so a
 // label left out would let a reported profile be left out.
 /** People's name and words, as an app shows them. */
 const people: People = {
   name: PEOPLE,
-  summary: 'Your one profile in no category, where you connect with people you know.',
+  summary: 'Your one profile in no market, where you connect with people you know.',
   description: 'Trust is about a person, so it lives here.',
 }
 if (problems.size === 0) {
-  const listed = categories
+  const listed = markets
     .map(({ name, summary, description, status, icon, roles }) => ({ name, summary, description, status, icon, roles: roles.map(({ role, listings }: any) => ({ role, listings })) }))
     .sort((a, b) => (a.name < b.name ? -1 : 1))
   const lines = [
     '# Directory',
     '',
-    'Every category in [`categories/`](categories/), one line each, and People.',
+    'Every market in [`markets/`](markets/), one line each, and People.',
     '[`format/check.sh`](format/check.sh) writes this file and [`directory.json`](directory.json); nobody',
-    'edits either by hand. What a category is: [`README.md`](README.md).',
+    'edits either by hand. What a market is: [`README.md`](README.md).',
     '',
-    'A live category needs no payment between people yet, is polished, and from now on only grows. A',
-    'beta category works, at your own risk, and may still change in any way.',
+    'A live market needs no payment between people yet, is polished, and from now on only grows. A',
+    'beta market works, at your own risk, and may still change in any way.',
     '',
     `People, \`${people.name}\`: ${people.summary} ${people.description}`,
     '',
   ]
-  if (listed.length === 0) lines.push('No categories yet.')
+  if (listed.length === 0) lines.push('No markets yet.')
   /** A line as a sentence: with a full stop, unless it ends in one, a question mark or an exclamation mark. */
   const sentence = (line: string) => (/[.!?]$/.test(line) ? line : `${line}.`)
   for (const { name, summary, description, status, roles } of listed) {
     const said = [summary, ...(typeof description === 'string' ? [description] : [])].map(sentence).join(' ')
-    lines.push(`- [\`${name}\`](categories/${name}.json) (${status}): ${said} Roles: ${roles.map((r: any) => `${r.role} (${r.listings})`).join(', ')}.`)
+    lines.push(`- [\`${name}\`](markets/${name}.json) (${status}): ${said} Roles: ${roles.map((r: any) => `${r.role} (${r.listings})`).join(', ')}.`)
   }
   // The labels: people, then main's, or with nothing compared this checkout's, then each one new here.
   const here = readIn(ROOT, 'labels.json')
@@ -419,7 +419,7 @@ if (problems.size === 0) {
   // A file here that is no list, such as one left mid-merge, is only stale.
   const gone = Array.isArray(here) ? (labelsMain ?? []).filter((label) => !labelsHere.includes(label)) : []
   const written = {
-    'directory.json': `${JSON.stringify({ people, categories: listed }, null, 2)}\n`,
+    'directory.json': `${JSON.stringify({ people, markets: listed }, null, 2)}\n`,
     'directory.md': `${lines.join('\n')}\n`,
     'labels.json': `${JSON.stringify(labels, null, 2)}\n`,
   }
@@ -428,13 +428,13 @@ if (problems.size === 0) {
     if (text !== current) {
       writeFileSync(root(where), text)
       if (where === 'labels.json') for (const label of gone) report(where, `"${label}" is gone, and on main: a label stays for good, or a reported profile with it could be left out`)
-      report(where, where === 'labels.json' ? 'was stale: rewritten, each label kept and each new one added; commit it' : 'was stale: rewritten from the category files; commit it')
+      report(where, where === 'labels.json' ? 'was stale: rewritten, each label kept and each new one added; commit it' : 'was stale: rewritten from the market files; commit it')
     }
   }
 }
 
 if (problems.size === 0) {
   const compared = MAIN === undefined ? '' : live ? `; ${live} live on main, and each only grows` : '; none is live on main'
-  console.log(`${files.length} category files: each passes, and directory.json, directory.md and labels.json are current${compared}`)
+  console.log(`${files.length} market files: each passes, and directory.json, directory.md and labels.json are current${compared}`)
 }
 finish()
