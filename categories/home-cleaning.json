@@ -4,7 +4,6 @@
   "description": "Cleaning in a home. Repairs are home-repair, and garden work is home-gardening.",
   "status": "beta",
   "icon": "broom",
-  "number": 5,
   "roles": [
     { "role": "cleaner", "listings": "offers" },
     { "role": "client", "listings": "requests" }

@@ -1,12 +1,11 @@
-// The categories from their files, given as data, and four answers (format/README.md says each one):
+// The categories from their files, given as data, and three answers (format/README.md says each one):
 //   1. checkEntry: does this entry fit?
 //   2. match: do these two answers of one field match?
-//   3. read: how does this answer read, in plain English? A helper, not part of the standard.
-//   4. ask: what does this category ask this role?
-// And one that needs no category, checkConnect: is this message a connect message?
+//   3. ask: what does this category ask this role?
 // Both entries use it: index.ts reads the files from a checkout, browser.ts takes them from a page. It
 // imports nothing and makes no code from strings, so it runs where a content security policy forbids
-// eval. Time zones are read through Intl, which every runtime has.
+// eval. Time zones are read through Intl, which every runtime has. Words for a screen, such as how an
+// answer reads, are wording/'s, apart from the format.
 
 /** The eight types: the questions any listing can answer. A field is one type with a name. */
 export const FIELD_TYPES = ['text', 'choice', 'number', 'price', 'place', 'date', 'photo', 'link'] as const
@@ -39,6 +38,7 @@ export type Field = {
   type: FieldType
   /** A list of answers: from every role, or only from the roles it names. */
   several?: true | string[]
+  /** The roles whose listings hold it. Left out: every role. */
   roles?: string[]
   when?: { [field: string]: string[] }
   /** For a choice: its own list, or the name of a shared list in lists.json. */
@@ -62,22 +62,23 @@ export type Category = {
   description?: string
   status: Status
   icon?: string
-  number: number
   roles: Role[]
   listing: Fields
   preview?: string[]
-  review?: Fields
+  /** A suggestion: when a handshake makes sense here, in one line. Left out: HANDSHAKE_LINE. */
+  handshake?: string
 }
 /**
  * People's label: one word, no role and no slash, so no category's label, `<category>/<role>`, is ever it.
  * People is each person's one profile in no category, where they connect with people they know: trust is
- * about a person, not a role, so it lives here. It holds connections, vouches and reports, and nothing else.
+ * about a person, not a role, so it lives here. It holds connections, reports and the handshakes it
+ * keeps, and nothing else.
  */
 export const PEOPLE = 'people'
 /** People as the directory holds it: its name and its words. */
 export type People = { name: typeof PEOPLE; summary: string; description: string }
 /** directory.json: People, and every category, with what a list of categories shows. */
-export type Directory = { people: People; categories: Array<Pick<Category, 'name' | 'summary' | 'description' | 'status' | 'icon' | 'number' | 'roles'>> }
+export type Directory = { people: People; categories: Array<Pick<Category, 'name' | 'summary' | 'description' | 'status' | 'icon' | 'roles'>> }
 /** lists.json: each shared list by name, each value with its English words. */
 export type Lists = { [list: string]: { [value: string]: string } }
 /**
@@ -86,7 +87,7 @@ export type Lists = { [list: string]: { [value: string]: string } }
  */
 export type Files = { directory: Directory; labels: string[]; lists: Lists; categories: Category[] }
 
-const KINDS = ['listing', 'review', 'vouch', 'report', 'connection'] as const
+const KINDS = ['listing', 'review', 'report', 'connection', 'handshake'] as const
 /** The kinds of entry, each at `<kind>/<id>` in a profile's folder. */
 export type Kind = (typeof KINDS)[number]
 /** The kinds that fit only in a category profile, each with why. */
@@ -96,41 +97,35 @@ const CATEGORY_ONLY: { [kind in Kind]?: string } = {
 }
 /** The kinds that fit only in People, each with why. */
 const PEOPLE_ONLY: { [kind in Kind]?: string } = {
-  vouch: 'a vouch fits only in People: trust is about a person, not a role in a category',
   connection: 'a connection fits only in People: trust is about a person, not a role in a category',
 }
 
-/** The name a review or a report carries its handshake by: never a field, so no form asks it, and no category's review field takes it. */
+/**
+ * Whom a review, a report or a connection is about, and whom a handshake is for: a verified profile by its
+ * profile id, or one with no verification by its folder id. Both are 32 bytes in base58 and look alike, so
+ * the one key says which. An index counts by the profile id; a folder only stands in.
+ */
+export type Subject = { profileId: string } | { folder: string }
+/** Where a listing is: its folder, and its path there, `listing/<id>`, as an entry names its own. */
+export type ListingAt = { folder: string; path: string }
+/**
+ * The name a handshake goes by: in a review or a report, the bytes of the one its subject gave its writer;
+ * and the kind a profile keeps one it received as, locked, its body `{ handshake }` alone. Never a field
+ * of a category's, so no form asks it.
+ */
 export const HANDSHAKE = 'handshake'
-const HANDSHAKEN: readonly Kind[] = ['review', 'report']
-/** A tap's body: the one spelling that says a message is a handshake, and nothing more. */
-export const TAP_BODY = { handshake: true } as const
-/**
- * A tap: one message as the standard signs one (folders/README.md, The inbox), from one side of a deal to
- * the other, signed by its sender's own main key, so it names no access key, and kept exactly as signed. Its
- * time is its sender's own word.
- */
-export type Tap = { from: string; to: string; host?: string; time: number; body: typeof TAP_BODY; sig: string }
-/** A connect message's body: the one spelling that says a message asks to connect; beside it, if wanted, name and proof. */
-export const CONNECT_BODY = { connect: true } as const
-/**
- * A connect message: one message as the standard signs one, from one People profile to another, signed by
- * its sender's own main key, so it names no access key, and never published. Its name is what the sender
- * asks to be called, only their word; its proof a facts proof as the standard writes one in JSON, made from
- * the sender's People profile for the receiver. Once each has sent the other one, each app writes its own
- * connection.
- */
-export type ConnectMessage = {
-  from: string
-  to: string
-  host?: string
-  time: number
-  body: typeof CONNECT_BODY & { name?: string; proof?: { label: typeof PEOPLE; profile: string; to: string; [key: string]: unknown } }
-  sig: string
+/** What a handshake makes sense before, where a category says nothing of its own. */
+export const HANDSHAKE_LINE = 'Shake hands before you pay or hand anything over.'
+/** When a handshake makes sense in `category`: its own line, or else HANDSHAKE_LINE, as for People. */
+export const handshakeOf = (category: Category | undefined): string => category?.handshake ?? HANDSHAKE_LINE
+/** What each kind holds that the app attaches, never a form: checked by checkEntry, and never in ask. */
+const ATTACHED: { [kind in Kind]: readonly string[] } = {
+  listing: [],
+  review: ['subject', 'listing', HANDSHAKE],
+  report: ['subject', HANDSHAKE],
+  connection: ['subject'],
+  handshake: [HANDSHAKE],
 }
-/** The keys of a tap and of a connect message: a message as the standard signs one, with no access key and no files. */
-const MESSAGE_KEYS = ['from', 'to', 'host', 'time', 'body', 'sig']
-const CONNECT_KEYS = ['connect', 'name', 'proof']
 
 // How each type is written, for TypeScript programs.
 /** One number as decimal text, or from one to another, either end left out for no limit. */
@@ -150,9 +145,9 @@ export type DateValue = ({ on: string } | { every: Weekday[]; from?: string; to?
 const SPOTS = 'spots'
 
 /**
- * The fields each kind holds in every category, beyond its category's: a listing's title and contact, and
- * what every review, vouch, report and connection holds. A category adds fields to its reviews only, and
- * never lists title or contact.
+ * The fields each kind holds in every category, beyond its category's, that a person answers: a listing's
+ * title and contact, a review's score and words, a report's words. A category never lists title or
+ * contact, and adds nothing to the rest. What the app attaches is ATTACHED's.
  */
 export const SHARED: { [kind in Kind]: Fields } = {
   listing: {
@@ -166,28 +161,19 @@ export const SHARED: { [kind in Kind]: Fields } = {
     },
   },
   review: {
-    subject: { type: 'text', ask: { label: 'About', question: 'Which profile is it about?' } },
-    listing: { type: 'text', ask: { label: 'Listing', question: 'Which listing was the deal?' } },
     score: { type: 'number', ask: { label: 'Score', question: 'How did it go, from 1 to 10?' } },
     text: { type: 'text', ask: { label: 'Review', question: 'What would you tell others?', long: true } },
   },
-  vouch: {
-    subject: { type: 'text', ask: { label: 'About', question: 'Which profile is it about?' } },
-    text: { type: 'text', ask: { label: 'Vouch', question: 'How do you know they are real and honest?', long: true } },
-  },
   report: {
-    subject: { type: 'text', ask: { label: 'About', question: 'Which profile is it about?' } },
     text: { type: 'text', ask: { label: 'Report', question: 'What is fake or a scam about it?', long: true } },
   },
-  connection: {
-    subject: { type: 'text', ask: { label: 'Person', question: 'Who do you know?' } },
-  },
+  connection: {},
+  handshake: {},
 }
 
 /**
- * A title or a connect message's name, each shown whole, on a card, in a message, in search or beside a
- * person: one line, not only spaces, of at most 60 characters, counted as characters, not code units, by
- * the u flag.
+ * A title, shown whole on a card, in a message or in search: one line, not only spaces, of at most 60
+ * characters, counted as characters, not code units, by the u flag.
  */
 const LINE = { fits: /^(?=[^\r\n]*\S)[^\r\n]{1,60}$/u, takes: 'one line of at most 60 characters' }
 /** Spots: one whole number from 0. */
@@ -201,7 +187,6 @@ const MEANS: { [kind in Kind]?: { [name: string]: { fits: RegExp; takes: string 
   },
   review: {
     score: { fits: /^(10(\.0)?|[1-9](\.[0-9])?)$/, takes: 'one number from "1" to "10" with at most one decimal, such as "8.5"' },
-    listing: { fits: /^[^/]+\/listing\/[^/]+$/, takes: "a listing's address, <profile address>/listing/<id>" },
   },
 }
 /** What `key` takes beyond its type in a `kind` entry, when it is a name the format knows. */
@@ -229,7 +214,7 @@ export type Asked = Field & {
   hint?: string
   /** Where the input opens, for a place, a date, a number and a price: the role's over the field's, over the type's own, key by key. */
   start?: Start
-  /** For a price in a listing by a role spots is for: the price is for one spot, and read says each. */
+  /** For a price in a listing by a role spots is for: the price is for one spot, and wording/'s read says each. */
   each?: true
   /** For a choice: each value, with how it reads. */
   choices?: Array<{ value: string; label: string }>
@@ -238,11 +223,8 @@ export type Asked = Field & {
 }
 /** A field with its name, as ask gives it and as match takes it. */
 export type Named = Field & { name: string }
-/**
- * The day to read from, as YYYY-MM-DD: today by default, in the program's own zone; and for read, `full` for
- * the full listing, or else a line, such as a card's or a search result's.
- */
-export type Options = { today?: string; full?: boolean }
+/** The day to compare in, as YYYY-MM-DD: today by default, in the program's own zone. */
+export type Options = { today?: string }
 
 export type Categories = {
   /** directory.json, as the checkout holds it. */
@@ -256,24 +238,20 @@ export type Categories = {
   lists: Lists
   /** A category's file, or undefined when the directory lists no such category. */
   category(name: string): Category | undefined
-  /** Why `body` does not fit as a `kind` entry in People, PEOPLE, or null when it fits. */
-  checkEntry(people: typeof PEOPLE, kind: string, body: unknown): string | null
   /**
-   * Why `body` does not fit as a `kind` entry by a `role` profile in `category`: the first field that
-   * does not, in plain words, or null when it fits. `aboutRole` is, for a review, the role of the
-   * profile it is about: a review field kept for some roles is checked against it, and not checked
-   * when it is left out. A review or a report may carry a handshake, which is checked last.
+   * Why `body` does not fit as a `kind` entry in a profile labelled `label`, `<category>/<role>` or
+   * people: the first thing that does not, in plain words, or null when it fits. `files` is the list of
+   * files the entry names beside its body, each `{ sha256, type, size }`; a photo names one of them. A
+   * review's or a report's handshake is checked last.
    */
-  checkEntry(category: string, role: string, kind: string, body: unknown, aboutRole?: string): string | null
-  /** The fields People, PEOPLE, asks in a `kind` entry, as for a category. Throws on a kind that does not fit there. */
-  ask(people: typeof PEOPLE, kind: string): Asked[]
+  checkEntry(label: string, kind: string, body: unknown, files?: unknown): string | null
   /**
-   * The fields `category` asks a `role` profile in a `kind` entry, in order, each with its type, its
-   * rules and its words, fallbacks applied. For a review, `aboutRole` is the role of the profile it is
-   * about, which picks its fields and words. Never a handshake, which the app attaches. Throws on a
-   * category, role or kind that is not one, or a kind that does not fit in a category profile.
+   * The fields a profile labelled `label` answers in a `kind` entry, a listing unless said, in order, each
+   * with its type, its rules and its words, fallbacks applied. Never what the app attaches: a subject, a
+   * listing or a handshake. Throws on a label or a kind that is not one, or a kind that does not fit in that
+   * profile.
    */
-  ask(category: string, role: string, kind?: string, aboutRole?: string): Asked[]
+  ask(label: string, kind?: string): Asked[]
   /**
    * Whether two answers of `field`, ones that fit, match, as format/README.md says for each type. `field` holds its
    * name, as ask gives it, since spots is known by its name; without one, match throws. `a` is the offer's and `b`
@@ -281,12 +259,6 @@ export type Categories = {
    * fields combine is each index's choice.
    */
   match(field: Named, a: unknown, b: unknown, options?: Options): boolean
-  /**
-   * How an answer of `field`, one that fits, reads in plain English, the zone left out: as a line, or with
-   * `full` as the full listing shows it. A price of a field as ask gives it reads each where it is for one spot.
-   * A helper, not part of the standard: a program may word things its own way.
-   */
-  read(field: Field | Asked, value: unknown, options?: Options): string
 }
 
 const isObject = (v: unknown): v is { [key: string]: unknown } => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -297,16 +269,14 @@ const only = (v: { [key: string]: unknown }, keys: readonly string[]) => Object.
 const or = (items: string[], word = 'or') => (items.length > 1 ? `${items.slice(0, -1).join(', ')} ${word} ${items.at(-1)}` : items.join(''))
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
-/** A value's words: hyphens as spaces and a capital first letter, such as "In person" for in-person. */
-export const wordsOf = (value: string) => capital(value.replaceAll('-', ' '))
 /** A field's name in words, such as "Foot length" for footLength. */
 export const nameWords = (name: string) => capital(name.replace(/([a-z])([A-Z0-9])/g, '$1 $2').toLowerCase())
 
 /** A field's answers as a list: one answer is never a list, so a list is several. */
 const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : [value])
-/** A field as one role writes it: several when it names that role, or every role; with no role, as it is. */
-const forRole = (field: Field, role: string | undefined): Field => {
-  if (!Array.isArray(field.several) || role === undefined) return field
+/** A field as one role writes it: several when it names that role, or every role. */
+const forRole = (field: Field, role: string): Field => {
+  if (!Array.isArray(field.several)) return field
   const { several, ...rest } = field
   return several.includes(role) ? { ...rest, several: true } : rest
 }
@@ -335,7 +305,6 @@ const LINK = /^https?:\/\/[^\s/?#]+([/?#]\S*)?$/
 const DAY = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/
 const TIME = /^([01][0-9]|2[0-3]):([0-5][0-9])$/
 const ZONE = /^[A-Za-z][A-Za-z0-9_+-]*(\/[A-Za-z0-9_+-]+)*$/
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const DAY_MS = 86_400_000
 
 /** A day's number: days since 1970-01-01, or NaN for text that is not a day that exists. */
@@ -347,11 +316,6 @@ const dayNumber = (text: unknown): number => {
   const date = new Date(0)
   date.setUTCFullYear(year, month - 1, day)
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? date.getTime() / DAY_MS : NaN
-}
-/** A day number's year, month (1 to 12) and day of the month. */
-const dateOf = (n: number) => {
-  const date = new Date(n * DAY_MS)
-  return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate() }
 }
 /** A day number's weekday, 0 for Monday: 1970-01-01 was a Thursday. */
 const weekdayOf = (n: number) => (((n + 3) % 7) + 7) % 7
@@ -508,7 +472,7 @@ const takes = (field: Field, each = false): string => {
       case 'date':
         return '{ on }, { every, from, to } with from and to if wanted, or { from, to }: days as YYYY-MM-DD, from no later than to, every a list of weekdays, monday to sunday, all seven for hours on any day; and, if wanted, start, and end if wanted, as HH:MM, end not the same as start, with zone, a time zone by name such as Europe/Madrid'
       case 'photo':
-        return 'the SHA-256 of one of the files the body lists in files, in lowercase hex'
+        return 'the SHA-256 of one of the files the entry names, in lowercase hex'
       case 'link':
         return 'a web address, starting with https:// or http://'
     }
@@ -518,59 +482,127 @@ const takes = (field: Field, each = false): string => {
   return field.several ? list : one
 }
 
-/** What a tap and a connect message each are, in words: a message as the standard signs one. */
-const MESSAGE_TAKES = 'a message as the standard signs one: { from, to, time, body, sig }, and host if wanted; from, to, sig and host as text, time whole milliseconds since 1970'
-/**
- * Whether `v` holds a message's keys, and no access key or files, as a tap and a connect message do: from,
- * to, sig and host as text, time whole milliseconds since 1970. Its body is each one's own to check.
- */
-const isMessage = (v: unknown): v is Omit<Tap, 'body'> & { body: unknown } =>
-  isObject(v) &&
-  only(v, MESSAGE_KEYS) &&
-  [v.from, v.to, v.sig, ...(has(v, 'host') ? [v.host] : [])].every((text) => typeof text === 'string') &&
-  Number.isSafeInteger(v.time) &&
-  (v.time as number) >= 0
+// What the app attaches: a subject, a listing and a handshake, each spelled as the standards spell it
+// (github.com/foundationforest/standards: hosts for entries and folders, conversations for signed text,
+// keys for ids). Read here with no import, so this file still imports nothing.
 
+const BASE58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'
+/** BN254's scalar order: a profile id spells a number below it (keys' BN254_R). */
+const BN254_R = 21888242871839275222246405745257275088548364400416034343698204186575808495617n
 /**
- * Why `value` is no handshake for an entry about `subject`, or null when it is one, as far as needs no
- * signature: two taps, each the other's mirror, one of them to the subject, neither naming an access key,
- * each body the tap's, dated within one day of each other. Whether each signature holds, and whether the
- * writer is the other side, are each index's.
+ * The number 32 bytes in base58 spell, read big-endian, or null for text that is no 32 bytes. Base58 has
+ * one spelling for each run of bytes, leading zero bytes as 1s, so a length of 32 is all there is to check.
  */
-const handshakeWrong = (value: unknown, subject: unknown): string | null => {
-  if (!Array.isArray(value) || value.length !== 2) return `${HANDSHAKE} takes two taps, one each way between the writer and the subject`
-  for (const tap of value) {
-    if (isObject(tap) && has(tap, 'key')) return `${HANDSHAKE}'s taps name no access key: each is signed by its sender's own main key`
-    if (!isMessage(tap)) return `${HANDSHAKE}'s taps are each ${MESSAGE_TAKES}`
-    if (!equal(tap.body, TAP_BODY)) return `${HANDSHAKE}'s taps each hold the body { "handshake": true }, and nothing else`
-  }
-  const [a, b] = value as [Tap, Tap]
-  if (a.from === a.to || a.from !== b.to || a.to !== b.from) return `${HANDSHAKE}'s taps go one each way between two profiles: each one's from is the other's to`
-  if (a.to !== subject && b.to !== subject) return `${HANDSHAKE}'s taps are one to the subject and one from it`
-  if (Math.abs(a.time - b.time) > DAY_MS) return `${HANDSHAKE}'s taps are dated within one day of each other`
-  return null
+const id32 = (text: unknown): bigint | null => {
+  if (typeof text !== 'string' || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(text)) return null
+  let n = 0n
+  for (const c of text) n = n * 58n + BigInt(BASE58.indexOf(c))
+  const zeros = /^1*/.exec(text)![0].length
+  return zeros + (n === 0n ? 0 : Math.ceil(n.toString(16).length / 2)) === 32 ? n : null
 }
+/** A folder id: a main key's public key, 32 bytes in base58 (hosts, Folders). */
+const isFolderId = (v: unknown) => id32(v) !== null
+/** A profile id: 32 bytes in base58 that spell a number below BN254's r (keys, The profile id). */
+const isProfileId = (v: unknown) => {
+  const n = id32(v)
+  return n !== null && n < BN254_R
+}
+/** Whom `v` names, shaped as a subject: one key, profileId or folder. */
+const isSubject = (v: unknown): v is Subject =>
+  isObject(v) && Object.keys(v).length === 1 && (has(v, 'profileId') ? isProfileId(v.profileId) : has(v, 'folder') && isFolderId(v.folder))
+/** The folder a subject names, when it names one: then a listing, and a handshake's giver, are there. */
+const folderOf = (subject: unknown): string | undefined => (isSubject(subject) && 'folder' in subject ? subject.folder : undefined)
+const SUBJECT_TAKES = 'one key: profileId, its profile id, for a verified profile, or folder, its folder id, for one with no verification; each 32 bytes in base58'
+/** A listing's path: listing/, then one path segment, as hosts writes one. */
+const LISTING_PATH = /^listing\/[a-z0-9][a-z0-9._-]{0,63}$/
+const LISTING_TAKES = '{ folder, path }: the folder id the listing is in, and its path there, listing/<id>'
 
+const BASE64URL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
+/** Bytes from base64url without padding, in their one spelling, or null: no bit left over may be set. */
+const fromBase64url = (text: unknown): Uint8Array | null => {
+  if (typeof text !== 'string' || !/^[A-Za-z0-9_-]*$/.test(text) || text.length % 4 === 1) return null
+  const bytes = new Uint8Array(Math.floor((text.length * 3) / 4))
+  let [held, bits, at] = [0, 0, 0]
+  for (const c of text) {
+    held = (held << 6) | BASE64URL.indexOf(c)
+    bits += 6
+    if (bits >= 8) {
+      bits -= 8
+      bytes[at++] = held >> bits
+      held &= (1 << bits) - 1
+    }
+  }
+  return held === 0 ? bytes : null
+}
+/** The blocks of `bytes`, each its length in 4 bytes, big-endian, then its bytes, `count` of them and nothing after; or null. */
+const blocksOf = (bytes: Uint8Array, count: number): Uint8Array[] | null => {
+  const blocks: Uint8Array[] = []
+  let at = 0
+  for (let i = 0; i < count; i++) {
+    if (at + 4 > bytes.length) return null
+    const length = bytes[at]! * 2 ** 24 + (bytes[at + 1]! << 16) + (bytes[at + 2]! << 8) + bytes[at + 3]!
+    at += 4
+    if (at + length > bytes.length) return null
+    blocks.push(bytes.subarray(at, at + length))
+    at += length
+  }
+  return at === bytes.length ? blocks : null
+}
+/** UTF-8 to text, strictly, or null: decodeURIComponent refuses what is not UTF-8, and keeps a byte order mark. */
+const utf8 = (bytes: Uint8Array): string | null => {
+  try {
+    return decodeURIComponent(Array.from(bytes, (b) => `%${b.toString(16).padStart(2, '0')}`).join(''))
+  } catch {
+    return null
+  }
+}
+/** A value's canonical text, RFC 8785, for what JSON.parse gives: keys sorted by code unit, no spaces. */
+const canonical = (v: unknown): string =>
+  Array.isArray(v) ? `[${v.map(canonical).join(',')}]` : isObject(v) ? `{${Object.keys(v).sort().map((key) => `${JSON.stringify(key)}:${canonical(v[key])}`).join(',')}}` : JSON.stringify(v)
 /**
- * Why `message` is no connect message, or null when it is one, as far as needs no signature: a message as
- * the standard signs one, by its sender's own main key, from one profile to another; its body
- * CONNECT_BODY, and if wanted a name, one line of at most 60 characters, and a proof, an object made from
- * the sender's People profile for the receiver, by its label, profile and to. Whether the signature holds,
- * whether both profiles are People, and the proof itself, by the standard's checkFacts and by what its
- * verifier says of its facts, are each app's.
+ * The value of signed text, as conversations frames it, or why it is none: three blocks, the canonical
+ * text, an empty one and a signature that is not empty, the text UTF-8 and an object in its one spelling.
  */
-export function checkConnect(message: unknown): string | null {
-  if (isObject(message) && has(message, 'key')) return "a connect message names no access key: it is signed by its sender's own main key"
-  if (!isMessage(message)) return `a connect message is ${MESSAGE_TAKES}`
-  if (message.from === message.to) return 'a connect message goes from one profile to another'
-  const { body } = message
-  if (!isObject(body) || body.connect !== true || !only(body, CONNECT_KEYS)) return 'a connect message\'s body holds "connect": true, and if wanted name and proof, and nothing else'
-  if (has(body, 'name') && (typeof body.name !== 'string' || !LINE.fits.test(body.name))) return `name takes ${LINE.takes}`
-  if (!has(body, 'proof')) return null
-  const { proof } = body
-  if (!isObject(proof)) return 'proof takes a facts proof, as the standard writes one in JSON'
-  if (proof.label !== PEOPLE || proof.profile !== message.from) return "proof is shown from the sender's People profile: its label is people, and its profile the message's from"
-  if (proof.to !== message.to) return "proof is made for the receiver: its to is the message's to"
+const signedValue = (bytes: Uint8Array): { [key: string]: unknown } | string => {
+  const blocks = blocksOf(bytes, 3)
+  if (!blocks || blocks[1]!.length !== 0 || blocks[2]!.length === 0) {
+    return 'signed text: three blocks, each its length in 4 bytes then its bytes, the text, an empty one and a signature'
+  }
+  const text = utf8(blocks[0]!)
+  let value: unknown
+  try {
+    value = text === null ? undefined : JSON.parse(text)
+  } catch {
+    value = undefined
+  }
+  return isObject(value) && canonical(value) === text ? value : 'its text an object in canonical JSON, as hosts writes an entry\'s'
+}
+/** The keys of a handshake's text, and nothing else: its own, handshake, keeps it apart from an entry (path), an item (address) and a request (request). */
+const HANDSHAKE_KEYS = ['v', 'folder', 'key', 'time', HANDSHAKE]
+const HANDSHAKE_TAKES = "the bytes of a handshake, as signed, in base64url without padding: signed text of { v, folder, key, time, handshake }, v 1, folder the giver's folder id, key the id of the giver's access key that signed it, 32 characters of lowercase hex, time whole milliseconds since 1970, and handshake whom it is for, shaped as a subject"
+/**
+ * Why `value` is no handshake, or null when it is one, as far as needs no signature: signed text whose
+ * value is { v: 1, folder, key, time, handshake } and nothing else, from the subject's folder where the
+ * subject is a folder. The signature, the key's write right and end, whom it is for, and whether the
+ * giver's folder shows a subject's profile id, are each index's.
+ */
+const handshakeWrong = (value: unknown, subject?: unknown): string | null => {
+  const bytes = fromBase64url(value)
+  if (!bytes) return `${HANDSHAKE} takes ${HANDSHAKE_TAKES}`
+  const signed = signedValue(bytes)
+  if (typeof signed === 'string') return `${HANDSHAKE} takes ${signed}`
+  if (signed.v !== 1) return `${HANDSHAKE} is of a version this package does not know: v is 1`
+  const fits =
+    only(signed, HANDSHAKE_KEYS) &&
+    isFolderId(signed.folder) &&
+    typeof signed.key === 'string' &&
+    /^[0-9a-f]{32}$/.test(signed.key) &&
+    Number.isSafeInteger(signed.time) &&
+    (signed.time as number) >= 0 &&
+    isSubject(signed[HANDSHAKE])
+  if (!fits) return `${HANDSHAKE} takes ${HANDSHAKE_TAKES}`
+  const from = folderOf(subject)
+  if (from !== undefined && signed.folder !== from) return `${HANDSHAKE} is given by the subject: its folder is the subject's`
   return null
 }
 
@@ -644,118 +676,7 @@ const datesMeet = (a: DateValue, b: DateValue, today: number): boolean => {
   return spansOf(a, first, last, zoneA).some((span) => spansB.some((other) => overlap(span, other)))
 }
 
-// Question 3: how does an answer read?
-
-const UNIT_WORDS: { [unit in Unit]: [string, string] } = {
-  minutes: ['minute', 'minutes'],
-  hours: ['hour', 'hours'],
-  days: ['day', 'days'],
-  years: ['year', 'years'],
-  centimetres: ['centimetre', 'centimetres'],
-  'square-metres': ['square metre', 'square metres'],
-}
-/** Decimal text with its thousands grouped, such as 1,300 for 1300. */
-const figure = (text: string) => text.replace(/^(-?)([0-9]+)/, (_, sign: string, whole: string) => sign + whole.replace(/\B(?=([0-9]{3})+$)/g, ','))
-const readNumber = (v: NumberValue, unit?: Unit): string => {
-  const words = unit ? UNIT_WORDS[unit] : undefined
-  const withUnit = (text: string, many = true) => (words ? `${figure(text)} ${words[many ? 1 : 0]}` : figure(text))
-  if (typeof v === 'string') return withUnit(v, Number(v) !== 1)
-  if (v.from !== undefined && v.to !== undefined) return v.from === v.to ? withUnit(v.from, Number(v.from) !== 1) : `${figure(v.from)} to ${withUnit(v.to)}`
-  return v.from !== undefined ? `${withUnit(v.from, Number(v.from) !== 1)} or more` : `up to ${withUnit(v.to!, Number(v.to) !== 1)}`
-}
-/** A currency's formatter, by its code, or null where this runtime knows none. */
-const moneyFormats = new Map<string, Intl.NumberFormat | null>()
-/** An amount in its currency as people write it, such as $40, €18.50 or MX$1,300: no cents on a whole amount. */
-const money = (amount: string, currency: string): string => {
-  const decimals = amount.split('.')[1]?.length ?? 0
-  const key = `${currency} ${decimals}`
-  if (!moneyFormats.has(key)) {
-    let format: Intl.NumberFormat | null = null
-    try {
-      const usual = new Intl.NumberFormat('en-US', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2
-      const digits = decimals === 0 ? 0 : Math.max(usual, decimals)
-      format = new Intl.NumberFormat('en-US', { style: 'currency', currency, minimumFractionDigits: decimals === 0 ? 0 : usual, maximumFractionDigits: digits })
-    } catch {
-      format = null
-    }
-    moneyFormats.set(key, format)
-  }
-  const format = moneyFormats.get(key)
-  return format ? format.format(Number(amount)) : `${figure(amount)} ${currency}`
-}
-/** A price as people say it: $40, €18 an hour; and for one spot, €25 each, €30 an hour each. */
-const readPrice = (p: PriceValue, each: boolean): string => `${money(p.amount, p.currency)}${p.per === HOUR ? ' an hour' : ''}${each ? ' each' : ''}`
-// A place reads as its numbers. A circle is "in or around here", never "inside this line", so it reads as around.
-const readPlace = (p: PlaceValue): string => (p.radiusKm === 0 ? `${p.lat}, ${p.lon}` : `Around ${p.lat}, ${p.lon}, ${p.radiusKm} km`)
-const readTime = (time: string) => time.replace(/^0(?=[0-9]:)/, '')
-const short = (word: string) => word.slice(0, 3)
-/**
- * Weekdays as people name a repeat: Every day, Weekdays, Weekends; one or two days in full, Tuesdays and
- * Thursdays; three or more short, Mon, Wed and Fri, those in a row as a run, Mon to Thu.
- */
-const readWeekdays = (every: readonly Weekday[]): string => {
-  const days = WEEKDAYS.map((_, d) => d).filter((d) => every.includes(WEEKDAYS[d]!))
-  const are = (...want: number[]) => days.length === want.length && want.every((d, i) => days[i] === d)
-  if (days.length === 7) return 'Every day'
-  if (are(0, 1, 2, 3, 4)) return 'Weekdays'
-  if (are(5, 6)) return 'Weekends'
-  const name = (d: number) => capital(WEEKDAYS[d]!)
-  if (days.length <= 2) return or(days.map((d) => `${name(d)}s`), 'and')
-  const runs: number[][] = []
-  for (const d of days) {
-    const last = runs.at(-1)
-    if (last && last.at(-1) === d - 1) last.push(d)
-    else runs.push([d])
-  }
-  return or(runs.flatMap((run) => (run.length >= 3 ? [`${short(name(run[0]!))} to ${short(name(run.at(-1)!))}`] : run.map((d) => short(name(d))))), 'and')
-}
-/**
- * A date as people say it. A line: Sat, Dec 5 at 10:00; Weekends at 10:00; Jun 12 to 18. The full listing:
- * Saturday, December 5 · 10:00 to 13:00; Weekends · 10:00 to 13:00; June 12 to 18. A repeat names its days,
- * and its first day when that is after today, never its end. A year shows only on a day a year or more from today.
- */
-const readDate = (v: DateValue, today: number, full: boolean): string => {
-  const now = dateOf(today)
-  const yearOn = (year: number) => {
-    const date = new Date(0)
-    date.setUTCFullYear(year, now.month - 1, now.day)
-    return date.getTime() / DAY_MS
-  }
-  const [ahead, behind] = [yearOn(now.year + 1), yearOn(now.year - 1)]
-  const far = (n: number) => n >= ahead || n <= behind
-  const month = (m: number) => (full ? MONTHS[m - 1]! : short(MONTHS[m - 1]!))
-  let days: string
-  let from = ''
-  if ('on' in v) {
-    const n = dayNumber(v.on)
-    const { year, month: m, day } = dateOf(n)
-    const weekday = capital(WEEKDAYS[weekdayOf(n)]!)
-    days = `${full ? weekday : short(weekday)}, ${month(m)} ${day}${far(n) ? `, ${year}` : ''}`
-  } else if ('every' in v) {
-    days = readWeekdays(v.every)
-    // A repeat that has not started says when it does, or a reader takes it for this week.
-    if (v.from !== undefined) {
-      let first = dayNumber(v.from)
-      while (!v.every.includes(WEEKDAYS[weekdayOf(first)]!)) first++
-      const { year, month: m, day } = dateOf(first)
-      if (first > today) from = ` from ${month(m)} ${day}${far(first) ? `, ${year}` : ''}`
-    }
-  } else {
-    const [f, t] = [dayNumber(v.from), dayNumber(v.to)]
-    const [a, b] = [dateOf(f), dateOf(t)]
-    const withYear = far(f) || far(t)
-    if (withYear && a.year !== b.year) days = `${month(a.month)} ${a.day}, ${a.year} to ${month(b.month)} ${b.day}, ${b.year}`
-    else {
-      const end = f === t ? '' : a.month === b.month && a.year === b.year ? ` to ${b.day}` : ` to ${month(b.month)} ${b.day}`
-      days = `${month(a.month)} ${a.day}${end}${withYear ? `, ${b.year}` : ''}`
-    }
-  }
-  if (v.start === undefined) return `${days}${from}`
-  if (!full) return `${days} at ${readTime(v.start)}${from}`
-  return `${days} · ${readTime(v.start)}${v.end === undefined ? '' : ` to ${readTime(v.end)}`}${from}`
-}
-
-// Question 4: what does a category ask a role? Each type's own start, where its input opens.
+// Question 3: what does a category ask a role? Each type's own start, where its input opens.
 // A price opens as a total, for the whole deal.
 const OWN_START: { [type in FieldType]?: Start } = { place: { radiusKm: 5 }, date: { way: 'day', hours: false }, number: { range: false }, price: {} }
 
@@ -770,24 +691,24 @@ export function fromFiles({ directory, labels, lists, categories: given }: Files
     }),
   )
   /** A kind's fields in a category, its own and the shared ones, in the order a form asks them; in People, the shared ones. */
-  const fieldsOf = (category: Category | undefined, kind: Kind): Fields =>
-    category === undefined ? SHARED[kind] : kind === 'listing' ? { ...category.listing, ...SHARED.listing } : kind === 'review' ? { ...SHARED.review, ...category.review } : SHARED[kind]
+  const fieldsOf = (category: Category | undefined, kind: Kind): Fields => (category !== undefined && kind === 'listing' ? { ...category.listing, ...SHARED.listing } : SHARED[kind])
   /**
-   * Why the category, the role, the kind and the role reviewed are not ones, or the kind does not fit in
-   * that profile, or null when each is and it does. People, PEOPLE, has no role.
+   * The profile a label names and the kind, or why the label or the kind is not one, or the kind does not
+   * fit in that profile. People, PEOPLE, has no category and no role.
    */
-  const named = (name: string, role: string, kind: string, aboutRole?: string): string | null => {
+  const named = (label: string, kind: string): { category?: Category; role: string; kind: Kind } | string => {
     const isKind = (KINDS as readonly string[]).includes(kind)
     const notKind = `${kind} is not a kind of entry: the kinds are ${or([...KINDS], 'and')}`
-    if (name === PEOPLE) return !isKind ? notKind : (CATEGORY_ONLY[kind as Kind] ?? null)
+    if (label === PEOPLE) return !isKind ? notKind : (CATEGORY_ONLY[kind as Kind] ?? { role: '', kind: kind as Kind })
+    const parts = typeof label === 'string' ? label.split('/') : []
+    if (parts.length !== 2) return `${label} is not a label: ${PEOPLE}, or <category>/<role>`
+    const [name, role] = parts as [string, string]
     const category = categories.get(name)
     if (!category) return `${name} is not a category in the directory`
     const roles = category.roles.map((r) => r.role)
     if (!roles.includes(role)) return `${role} is not a role in ${name}: its roles are ${roles.join(', ')}`
     if (!isKind) return notKind
-    if (PEOPLE_ONLY[kind as Kind]) return PEOPLE_ONLY[kind as Kind]!
-    if (aboutRole !== undefined && !roles.includes(aboutRole)) return `${aboutRole} is not a role in ${name}: its roles are ${roles.join(', ')}`
-    return null
+    return PEOPLE_ONLY[kind as Kind] ?? { category, role, kind: kind as Kind }
   }
   /** Whether a listing by `role` may hold spots, and so its price is for one spot. */
   const holdsSpots = (category: Category, role: string): boolean => {
@@ -801,28 +722,31 @@ export function fromFiles({ directory, labels, lists, categories: given }: Files
     lists,
     category: (name) => categories.get(name),
 
-    // People is named alone, (PEOPLE, kind, body), a category profile by its category and role.
-    checkEntry(first: string, second: string, third: unknown, fourth?: unknown, fifth?: string) {
-      const [name, role, kind, body, aboutRole] = first === PEOPLE ? [first, '', second, third, undefined] : [first, second, third as string, fourth, fifth]
-      const wrong = named(name, role, kind, aboutRole)
-      if (wrong) return wrong
-      const category = categories.get(name)
+    checkEntry(label, kindName, body, files) {
+      const profile = named(label, kindName)
+      if (typeof profile === 'string') return profile
+      const { category, role, kind } = profile
       if (!isObject(body)) return `a ${kind} is an object of its fields`
-      if (kind !== 'listing' && !has(body, 'subject')) return `a ${kind} names its subject: the address of the profile it is about`
-      const fields = fieldsOf(category, kind as Kind)
+      // A handshake kept: the bytes received, and nothing else.
+      if (kind === 'handshake') return has(body, HANDSHAKE) && only(body, [HANDSHAKE]) ? handshakeWrong(body[HANDSHAKE]) : `a handshake holds ${HANDSHAKE} alone: the bytes of the handshake received`
+      if (kind !== 'listing' && !has(body, 'subject')) return `a ${kind} names its subject: ${SUBJECT_TAKES}`
+      const fields = fieldsOf(category, kind)
       const each = kind === 'listing' && holdsSpots(category!, role)
-      const files = Array.isArray(body.files) ? body.files.map((file: unknown) => (isObject(file) ? file.sha256 : undefined)) : []
-      const carries = HANDSHAKEN.includes(kind as Kind) && has(body, HANDSHAKE)
+      const fileNames = Array.isArray(files) ? files.map((file: unknown) => (isObject(file) ? file.sha256 : undefined)) : []
       for (const [key, value] of Object.entries(body)) {
-        if (key === 'files' || (key === HANDSHAKE && carries)) continue
-        if (!has(fields, key)) return `a ${kind} in ${category ? name : 'People'} has no field ${key}`
-        const is = kind === 'listing' ? role : aboutRole
-        // With no role to go by, a field several only for some roles takes one answer or a list.
-        const own = fields[key]!
-        const field = is === undefined && Array.isArray(own.several) ? forRole(own, Array.isArray(value) ? own.several[0] : '') : forRole(own, is)
-        if (field.roles && is !== undefined && !field.roles.includes(is)) {
-          return `${key} is for ${kind === 'listing' ? 'listings by' : `${kind}s of`} ${field.roles.join(' or ')}`
+        // What the app attaches, each as the standards spell it; a handshake last, below.
+        if (ATTACHED[kind].includes(key)) {
+          if (key === 'subject' && !isSubject(value)) return `subject takes ${SUBJECT_TAKES}`
+          if (key === 'listing') {
+            if (!(isObject(value) && only(value, ['folder', 'path']) && isFolderId(value.folder) && typeof value.path === 'string' && LISTING_PATH.test(value.path))) return `listing takes ${LISTING_TAKES}`
+            const subject = folderOf(body.subject)
+            if (subject !== undefined && value.folder !== subject) return "listing is in the subject's folder, where the subject is a folder"
+          }
+          continue
         }
+        if (!has(fields, key)) return `a ${kind} in ${category ? category.name : 'People'} has no field ${key}`
+        const field = kind === 'listing' ? forRole(fields[key]!, role) : fields[key]!
+        if (field.roles && !field.roles.includes(role)) return `${key} is for listings by ${field.roles.join(' or ')}`
         // when: each field it names holds one of its values; a field with several, any of them.
         const when = Object.entries(field.when ?? {})
         const applies = when.every(([other, values]) => {
@@ -831,32 +755,30 @@ export function fromFiles({ directory, labels, lists, categories: given }: Files
         })
         if (!applies) return `${key} is only for a ${kind} whose ${when.map(([other, values]) => `${other} is ${or(values)}`).join(', and whose ')}`
         // A name the format knows, such as score or spots, takes only what it says.
-        const means = meansOf(kind as Kind, key)
+        const means = meansOf(kind, key)
         if (means) {
           if (typeof value !== 'string' || !means.fits.test(value)) return `${key} takes ${means.takes}`
           continue
         }
         const answers = field.several === true ? value : [value]
         if (!Array.isArray(answers) || answers.length === 0 || !distinct(answers) || !answers.every((v) => fitsOne(field, v, lists))) return `${key} takes ${takes(field, each)}`
-        if (field.type === 'photo' && !answers.every((sha256) => files.includes(sha256))) return `${key} names a file the body's files do not list`
+        if (field.type === 'photo' && !answers.every((sha256) => fileNames.includes(sha256))) return `${key} names a file the entry does not name`
       }
-      return carries ? handshakeWrong(body[HANDSHAKE], body.subject) : null
+      return has(body, HANDSHAKE) && ATTACHED[kind].includes(HANDSHAKE) ? handshakeWrong(body[HANDSHAKE], body.subject) : null
     },
 
-    // As checkEntry: (PEOPLE, kind), or a category and a role.
-    ask(name: string, second: string, third?: string, fourth?: string) {
-      const [role, kind, aboutRole] = name === PEOPLE ? ['', second, undefined] : [second, third ?? 'listing', fourth]
-      const wrong = named(name, role, kind, aboutRole)
-      if (wrong) throw new Error(wrong)
-      const category = categories.get(name)
-      const fields = fieldsOf(category, kind as Kind)
-      const who = kind === 'listing' ? role : aboutRole
-      const names = Object.keys(fields).filter((key) => !fields[key]!.roles || who === undefined || fields[key]!.roles!.includes(who))
+    ask(label, kindName = 'listing') {
+      const profile = named(label, kindName)
+      if (typeof profile === 'string') throw new Error(profile)
+      const { category, role, kind } = profile
+      const fields = fieldsOf(category, kind)
+      const listing = kind === 'listing'
+      const names = Object.keys(fields).filter((key) => !listing || !fields[key]!.roles || fields[key]!.roles!.includes(role))
       // A listing's title first, then its description, then its preview, then the rest as the file has
       // them, contact last, since fieldsOf puts the shared fields after the category's; each after the
       // fields its when names.
-      const first = kind === 'listing' ? ['title', 'description', ...previewOf(category!)].filter((key) => names.includes(key)) : []
-      const spots = kind === 'listing' && holdsSpots(category!, role)
+      const first = listing ? ['title', 'description', ...previewOf(category!)].filter((key) => names.includes(key)) : []
+      const spots = listing && holdsSpots(category!, role)
       const ordered: string[] = []
       const after = (key: string, path: string[] = []) => {
         if (ordered.includes(key) || path.includes(key)) return
@@ -865,9 +787,9 @@ export function fromFiles({ directory, labels, lists, categories: given }: Files
       }
       for (const key of [...first, ...names]) after(key)
       return ordered.map((key) => {
-        const field = forRole(fields[key]!, who)
+        const field = listing ? forRole(fields[key]!, role) : fields[key]!
         const each = spots && field.type === 'price'
-        const words = who !== undefined && field.ask?.as && Object.hasOwn(field.ask.as, who) ? field.ask.as[who] : undefined
+        const words = listing && field.ask?.as && Object.hasOwn(field.ask.as, role) ? field.ask.as[role] : undefined
         const label = words?.label ?? field.ask?.label ?? nameWords(key)
         const hint = words?.hint ?? field.ask?.hint
         const own = OWN_START[field.type]
@@ -881,7 +803,7 @@ export function fromFiles({ directory, labels, lists, categories: given }: Files
           ...(own ? { start: { ...own, ...field.ask?.start, ...words?.start } } : {}),
           ...(field.type === 'choice' ? { choices: valuesOf(field, lists).map((value) => ({ value, label: labelOf(field, value, lists) })) } : {}),
           ...(each ? { each: true as const } : {}),
-          takes: takesOf(kind as Kind, key, field, each),
+          takes: takesOf(kind, key, field, each),
         }
       })
     },
@@ -915,32 +837,6 @@ export function fromFiles({ directory, labels, lists, categories: given }: Files
         }
       }
       return xs.some((x) => ys.some((y) => meet(x, y)))
-    },
-
-    read(field, value, options) {
-      const answers = listOf(value)
-      if (field.type === 'photo') return answers.length === 1 ? '1 photo' : `${answers.length} photos`
-      const today = field.type === 'date' ? todayOf(options) : 0
-      const full = options?.full === true
-      const parts = answers.map((v, i) => {
-        switch (field.type) {
-          case 'choice':
-            return labelOf(field, v as string, lists, i === 0)
-          case 'number':
-            return readNumber(v as NumberValue, field.unit)
-          case 'price':
-            return readPrice(v as PriceValue, 'each' in field && field.each === true)
-          case 'place':
-            return readPlace(v as PlaceValue)
-          case 'date':
-            return readDate(v as DateValue, today, full)
-          default:
-            return v as string
-        }
-      })
-      // Answers join as words do, a, b and c, unless one's words hold a comma or "and": then semicolons.
-      const said = ['price', 'place', 'date'].includes(field.type) || parts.some((part) => /, | and /.test(part)) ? parts.join('; ') : or(parts, 'and')
-      return field.type === 'number' ? capital(said) : said
     },
   }
 }

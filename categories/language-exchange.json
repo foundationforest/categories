@@ -4,7 +4,6 @@
   "description": "For adults only, practising for free; paid lessons are tutoring.",
   "status": "beta",
   "icon": "translate",
-  "number": 7,
   "roles": [
     { "role": "partner", "listings": "requests" }
   ],

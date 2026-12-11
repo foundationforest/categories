@@ -15,5 +15,5 @@
     "noEmit": true,
     "noUncheckedIndexedAccess": true
   },
-  "include": ["src/**/*.ts", "test/**/*.ts", "scripts/**/*.ts"]
+  "include": ["src/**/*.ts", "test/**/*.ts", "scripts/**/*.ts", "../wording/**/*.mts"]
 }

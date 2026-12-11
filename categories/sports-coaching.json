@@ -4,7 +4,6 @@
   "description": "Sport and fitness; desk subjects and chess are tutoring. The student is whoever arranges the coaching, often a parent, who stays present for a child's session in person.",
   "status": "beta",
   "icon": "soccer-ball",
-  "number": 8,
   "roles": [
     { "role": "coach", "listings": "offers" },
     { "role": "student", "listings": "requests" }

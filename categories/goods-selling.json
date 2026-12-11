@@ -4,7 +4,6 @@
   "description": "Selling, not renting; not motor vehicles or homes. If it has to be shipped, keep to things you could afford to lose.",
   "status": "beta",
   "icon": "tag",
-  "number": 16,
   "roles": [
     { "role": "seller", "listings": "offers" },
     { "role": "buyer", "listings": "requests" }

@@ -4,7 +4,6 @@
   "description": "For adults only, staying for free; a bed for help is stays-work.",
   "status": "beta",
   "icon": "couch",
-  "number": 9,
   "roles": [
     { "role": "host", "listings": "offers" },
     { "role": "guest", "listings": "requests" }

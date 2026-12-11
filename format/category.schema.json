@@ -2,9 +2,9 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/foundationforest/categories/main/format/category.schema.json",
   "title": "Category file",
-  "description": "One category, at categories/<name>.json: its name, its summary, whether it is live or beta, its icon, its number, its roles, and the fields of its listings and its reviews. Every key of a field but ask is a rule, checked against each entry; ask holds suggestions, which no entry is checked against. format/README.md says what each key holds; format/check.sh checks the rest of the rules.",
+  "description": "One category, at categories/<name>.json: its name, its summary, whether it is live or beta, its icon, its roles, the fields of its listings, and when a handshake makes sense in it. Every key of a field but ask is a rule, checked against each entry; ask and handshake are suggestions, and no entry is checked against them, or against the summary, description, icon or preview. format/README.md says what each key holds; format/check.sh checks the rest of the rules.",
   "type": "object",
-  "required": ["name", "summary", "status", "number", "roles", "listing"],
+  "required": ["name", "summary", "status", "roles", "listing"],
   "additionalProperties": false,
   "properties": {
     "name": { "description": "The category's name, the first half of each of its labels, category/role.", "$ref": "#/$defs/word" },
@@ -12,7 +12,6 @@
     "description": { "description": "A few plain sentences more, if wanted.", "$ref": "#/$defs/line" },
     "status": { "description": "live or beta.", "enum": ["live", "beta"] },
     "icon": { "description": "The name of a Phosphor icon in format/icons.json, and no other category's.", "$ref": "#/$defs/word" },
-    "number": { "description": "A whole number from 1 that no other category holds.", "type": "integer", "minimum": 1 },
     "roles": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/role" } },
     "listing": {
       "description": "The fields of a listing here, by name. description is one text, price one price and spots one number with no unit, when a category has them; never title or contact, which every listing may hold.",
@@ -32,12 +31,7 @@
       "uniqueItems": true,
       "items": { "type": "string" }
     },
-    "review": {
-      "description": "The fields a review here holds besides the ones every review holds, by name; never handshake, which any review may carry.",
-      "$ref": "#/$defs/fields",
-      "type": "object",
-      "propertyNames": { "not": { "enum": ["subject", "listing", "score", "text", "handshake"] } }
-    }
+    "handshake": { "description": "When a handshake makes sense here, in one plain line of at most 120 characters. Left out: the format's own, Shake hands before you pay or hand anything over.", "type": "string", "$ref": "#/$defs/line", "maxLength": 120 }
   },
   "$defs": {
     "word": { "description": "Lowercase letters, digits and single hyphens, at most 64 characters.", "type": "string", "maxLength": 64, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
@@ -53,7 +47,7 @@
     },
     "fields": {
       "type": "object",
-      "propertyNames": { "pattern": "^[a-z][a-zA-Z0-9]{0,63}$", "not": { "const": "files" } },
+      "propertyNames": { "pattern": "^[a-z][a-zA-Z0-9]{0,63}$" },
       "additionalProperties": { "$ref": "#/$defs/field" }
     },
     "field": {
@@ -66,7 +60,7 @@
           "description": "The field takes a list of answers, each different: true for every role, or from the roles listed. Left out: one answer.",
           "oneOf": [{ "const": true }, { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/word" } }]
         },
-        "roles": { "description": "The roles the field is for: in listing, whose listings hold it; in review, whose reviews do. Left out: every role.", "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/word" } },
+        "roles": { "description": "The roles whose listings hold the field. Left out: every role.", "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/word" } },
         "when": {
           "description": "The field applies only when each choice field named holds one of the values listed.",
           "type": "object",

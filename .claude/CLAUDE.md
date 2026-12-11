@@ -1,12 +1,11 @@
 This repo is `categories`: the shared standard for content on Forest. The shape of every entry lives
-here; the standard (`foundationforest/standard`) holds no content fields. Read `README.md` and
+here; the standards (`foundationforest/standards`) hold no content fields. Read `README.md` and
 `format/README.md` before any task.
 
 ## Words
 
-Use these words: category, role, label, People, listing, review, report, connection, connect
-message, handshake, tap, vouch, field, type, rule, suggestion; and entry, file, index, directory
-where needed.
+Use these words: category, role, label, People, listing, review, report, connection, handshake,
+folder, profile id, field, type, rule, suggestion; and entry, file, index, directory where needed.
 
 - type: one of the eight questions any listing can answer (text, choice, number, price, place,
   date, photo, link). A field is one type with a name.
@@ -15,20 +14,22 @@ where needed.
 
 - listing: an offer or a request; the profile's role says which, by its `listings` value
   (`offers`, `requests`). Always at `listing/<id>`.
-- review, report, connection, vouch: each about one profile, which it names as its subject.
+- review, report, connection: each about one profile, which it names as its subject: by its profile
+  id when verified, or else by its folder.
+- folder: where a profile's entries are, named by its folder id. profile id: the id a verification
+  proof backs, which an index counts by; a folder only stands in.
 - People: each person's one profile in no category, labelled `people`, where they connect with
-  people they know. It holds connections, vouches and reports, nothing else; a connection or a vouch
-  fits only there, a report in any profile. Connections replace vouches.
-- handshake: two taps a review or a report may carry, one each way between the writer and the
-  subject; a tap is one signed message that says only it is a handshake.
-- connect message: the one signed message each of two people sends the other to connect, with a
-  name and a proof if wanted; once both have, each app writes its own connection. Never published.
-- feedback: what people say about a profile, its reviews, vouches and reports. A word for docs and
-  apps, never a kind.
+  people they know. It holds connections, reports and the handshakes it keeps, nothing else; a
+  connection fits only there, a report in any profile.
+- handshake: one signed line a person gives the one they deal with, before the deal, saying it is
+  dealing with them. A review or a report may carry the one its subject gave its writer, and the
+  receiver keeps each it gets as a handshake entry.
+- feedback: what people say about a profile, its reviews and reports. A word for docs and apps,
+  never a kind.
 - family: categories whose names start with the same word, such as `home-repair` and
   `home-cleaning`. A word for names and docs, never a kind, field or key.
-- post: only the everyday verb, to post a listing, a review, a vouch or a report. No kind, field,
-  path or heading uses it as a noun.
+- post: only the everyday verb, to post a listing, a review or a report. No kind, field, path or
+  heading uses it as a noun.
 
 In prose the foundation is the Forest Foundation; its registered name, Open Forest Foundation, is
 for legal text only. Plain words, no em-dashes.
@@ -64,7 +65,7 @@ for legal text only. Plain words, no em-dashes.
   checks enforce (`format/check.sh` and `checkEntry`), each once with its reason; everything else is
   advice, with its reason, never a must. Its examples are its own, never a file in `categories/`, so
   it holds whatever `categories/` holds.
-- The standard holds no content fields: what an entry holds, types included, is defined here, never
-  in `foundationforest/standard`.
+- The standards hold no content fields: what an entry holds, types included, is defined here, never
+  in `foundationforest/standards`.
 - Never say which network something runs on; network ids may appear as examples of a format. Never
   state anything as shipped.

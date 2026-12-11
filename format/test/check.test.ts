@@ -7,7 +7,7 @@
 
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -17,15 +17,9 @@ import { FIELD_TYPES, UNITS } from '../src/categories.ts'
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 const json = (path: string) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'))
 const knitting = JSON.parse(readFileSync(new URL('knitting.json', import.meta.url), 'utf8'))
-/**
- * Each category's number, by its name: the test category's own for it, and the next for each name after,
- * so a copy on main and the same copy here hold the same number, and no two copies share one.
- */
-const numbers = new Map<string, number>([[knitting.name, knitting.number]])
-const numberOf = (name: string): number => numbers.get(name) ?? numbers.set(name, Math.max(...numbers.values()) + 1).get(name)!
 /** A copy of the test category to change, by another name if given. Only the test category keeps its icon, since no two categories share one. */
 const copy = (name = 'knitting'): any => {
-  const category = { ...structuredClone(knitting), name, number: numberOf(name) }
+  const category = { ...structuredClone(knitting), name }
   if (name !== knitting.name) delete category.icon
   return category
 }
@@ -80,9 +74,9 @@ test('the test category passes, and the directory holds what a list of categorie
   assert.equal(ran.stderr, stale)
   const listed = JSON.parse(ran.directory!).categories
   const { summary, description, roles } = knitting
-  assert.deepEqual(listed[0], { name: 'knitting', summary, description, status: 'live', icon: 'yarn', number: 1, roles })
+  assert.deepEqual(listed[0], { name: 'knitting', summary, description, status: 'live', icon: 'yarn', roles })
   // With no icon and no description, the directory leaves them out.
-  assert.deepEqual(Object.keys(listed[1]), ['name', 'summary', 'status', 'number', 'roles'])
+  assert.deepEqual(Object.keys(listed[1]), ['name', 'summary', 'status', 'roles'])
   // People, beside the categories, with its name and words.
   const people = JSON.parse(ran.directory!).people
   assert.deepEqual(people, json('directory.json').people)
@@ -99,16 +93,26 @@ test("no category is named people, People's label", () => {
 })
 
 test('the shortest category file is names and types', () => {
-  const shortest = { name: 'knitting', summary: 'Knitters knit clothes to order.', status: 'beta', number: 1, roles: [{ role: 'knitter', listings: 'offers' }], listing: { description: { type: 'text' }, kind: { type: 'choice', values: ['hat'] } } }
+  const shortest = { name: 'knitting', summary: 'Knitters knit clothes to order.', status: 'beta', roles: [{ role: 'knitter', listings: 'offers' }], listing: { description: { type: 'text' }, kind: { type: 'choice', values: ['hat'] } } }
   assert.equal(run({ categories: [shortest] }).stderr, stale)
 })
 
-test('a category says its summary, whether it is live or beta, and its number', () => {
+test('a category says its summary and whether it is live or beta, and holds no key the format does not know', () => {
   assert.equal(said((m) => delete m.status), of('the file: "status" is missing'))
   assert.equal(said((m) => (m.status = 'alpha')), of('/status must be one of "live", "beta"'))
   assert.equal(said((m) => (m.summary = `Knitters knit ${'a'.repeat(80)}.`)), of('/summary must be at most 80 characters: an app shows it where someone picks a category'))
   assert.equal(said((m) => (m.summary = 'Knitters knit.\nTo order.')), of('/summary must be one line of text, not only spaces'))
-  for (const number of [0, 1.5, '3']) assert.equal(said((m) => (m.number = number)), of('/number must be a whole number from 1'))
+  // A category has no number, and adds nothing to a review: its name tells it apart, and a review is the same everywhere.
+  assert.equal(said((m) => (m.number = 1)), of('the file: unknown key "number"'))
+  assert.equal(said((m) => (m.review = { again: { type: 'choice', values: ['yes', 'no'] } })), of('the file: unknown key "review"'))
+})
+
+test('a category may say when a handshake makes sense in it, in one line of at most 120 characters', () => {
+  for (const line of [undefined, 'Shake hands before you pay a deposit.', 'a'.repeat(120), '🧶'.repeat(120)]) {
+    assert.equal(said((m) => (m.handshake = line)), stale, String(line))
+  }
+  assert.equal(said((m) => (m.handshake = 'a'.repeat(121))), of('/handshake must be at most 120 characters: an app shows it where someone deals'))
+  for (const line of ['Shake hands first.\nThen pay.', '', '   ']) assert.equal(said((m) => (m.handshake = line)), of('/handshake must be one line of text, not only spaces'), JSON.stringify(line))
 })
 
 test('each field is one of the eight types, and each rule is kept to the types it fits', () => {
@@ -163,9 +167,8 @@ test('the shared names keep their meaning, and a category never lists the fields
   assert.equal(said((m) => (m.listing.spots = { type: 'number', several: true, unit: 'days' })), of('/listing/spots must not hold "several": spots is a shared name, one whole number', '/listing/spots must not hold "unit": spots is a shared name, a count of places'))
   assert.equal(said((m) => (m.listing.contact = { type: 'text' })), of('/listing: "contact" is a field every listing may hold: format/README.md defines it, and no category lists it'))
   assert.equal(said((m) => (m.listing.title = { type: 'text' })), of('/listing: "title" is a field every listing may hold: format/README.md defines it, and no category lists it'))
-  assert.equal(said((m) => (m.review.score = { type: 'number' })), of('/review: "score" is a field every review holds: format/README.md defines it, and a category adds only others'))
-  assert.equal(said((m) => (m.review.handshake = { type: 'text' })), of('/review: "handshake" is the handshake any review may carry: format/README.md defines it, and no category lists it'))
-  assert.equal(said((m) => (m.listing.files = { type: 'photo' })), of('/listing: "files" is not a field name: the standard keeps it for the files an entry names'))
+  // files is a name like any other: an entry names its files beside its body, never in it.
+  assert.equal(said((m) => (m.listing.files = { type: 'text' })), stale)
   assert.equal(said((m) => (m.listing['start-time'] = { type: 'date' })), of('/listing: "start-time" is not a field name: a lowercase letter, then letters and digits, at most 64 characters'))
 })
 
@@ -212,16 +215,14 @@ test('suggestions are checked only to be well formed: each key for the type it o
   assert.equal(said((m) => (m.listing.languages.ask.labels = { es: 'Castilian' })), stale)
 })
 
-test('an icon is one of the Phosphor icons in format/icons.json, and no two categories share an icon or a number', () => {
+test('an icon is one of the Phosphor icons in format/icons.json, and no two categories share one', () => {
   assert.equal(said((m) => (m.icon = 'knitting-needles')), of('/icon: "knitting-needles" is not a Phosphor icon: format/icons.json lists them'))
-  const categories = [copy(), { ...copy('weaving'), icon: 'yarn', number: 1 }, copy('sewing')]
+  const categories = [copy(), { ...copy('weaving'), icon: 'yarn' }, copy('sewing')]
   assert.equal(run({ categories }).stderr, [
     'categories/knitting.json:',
     '  - /icon: "yarn" is also the icon of weaving: no two categories share one, so a list of them tells each apart',
-    '  - /number: 1 is also the number of weaving: no two categories share one, since apps tell categories apart by it',
     'categories/weaving.json:',
     '  - /icon: "yarn" is also the icon of knitting: no two categories share one, so a list of them tells each apart',
-    '  - /number: 1 is also the number of knitting: no two categories share one, since apps tell categories apart by it',
     '',
   ].join('\n'))
 })
@@ -258,44 +259,39 @@ test('a shared list only grows: its values may gain words and new values, and no
   assert.equal(run({ categories: [beta], lists: without }, { categories: [beta], lists: grown }).stderr.includes('/sizes is gone'), true)
 })
 
-test('a category new here starts as beta and takes the next number after the highest on main', () => {
-  const main = [copy(), { ...copy('weaving'), status: 'beta', number: 5 }]
-  const fresh = (name: string, number: number, status = 'beta') => ({ ...copy(name), status, number })
-  assert.equal(run({ categories: [main[0], fresh('felting', 6), fresh('sewing', 7)] }, { categories: main }).stderr, stale)
-  assert.equal(run({ categories: [main[0], fresh('felting', 9)] }, { categories: main }).stderr, 'categories/felting.json:\n  - /number is 9, but a category new here takes the next number after the highest on main, 5: here 6\n')
-  assert.equal(run({ categories: [main[0], fresh('felting', 6, 'live')] }, { categories: main }).stderr, 'categories/felting.json:\n  - is new and live: a category starts as beta; live is a promise made after it has been tried\n')
+test('a category new here starts as beta', () => {
+  const main = [copy(), { ...copy('weaving'), status: 'beta' }]
+  const fresh = (name: string, status = 'beta') => ({ ...copy(name), status })
+  assert.equal(run({ categories: [main[0], fresh('felting'), fresh('sewing')] }, { categories: main }).stderr, stale)
+  assert.equal(run({ categories: [main[0], fresh('felting', 'live')] }, { categories: main }).stderr, 'categories/felting.json:\n  - is new and live: a category starts as beta; live is a promise made after it has been tried\n')
 })
 
-test('a beta category renamed is a new category: it takes the next number, and its old name may go', () => {
+test('a beta category renamed is a new category, and its old name may go', () => {
   const main = [copy(), { ...copy('goods'), status: 'beta' }]
-  const renamed = (number: number) => ({ ...copy('goods-selling'), status: 'beta', number })
-  const next = Math.max(...main.map((m) => m.number)) + 1
-  assert.equal(run({ categories: [main[0], renamed(next)] }, { categories: main }).stderr, stale)
-  assert.equal(run({ categories: [main[0], renamed(main[1].number)] }, { categories: main }).stderr, `categories/goods-selling.json:\n  - /number is ${main[1].number}, but a category new here takes the next number after the highest on main, ${next - 1}: here ${next}\n`)
+  assert.equal(run({ categories: [main[0], { ...copy('goods-selling'), status: 'beta' }] }, { categories: main }).stderr, stale)
 })
 
-test("labels.json holds every label there has ever been: people first, then main's, then each new here, each category's by number", () => {
+test("labels.json holds every label there has ever been: people first, then main's, then each new here, by category name", () => {
   const knit = { ...copy(), status: 'beta' }
   const goods = { ...copy('goods'), status: 'beta' }
-  // With no labels yet: people, then each category's labels by number, not name, each one's roles in
-  // file order.
-  assert.ok(knit.number < goods.number)
-  const fresh = ['people', 'knitting/knitter', 'knitting/client', 'goods/knitter', 'goods/client']
+  // With no labels yet: people, then each category's labels by its name, A to Z, each one's roles in
+  // file order, whatever order the files are given in.
+  const fresh = ['people', 'goods/knitter', 'goods/client', 'knitting/knitter', 'knitting/client']
   assert.equal(run({ categories: [knit, goods] }).labels, labelsText(fresh))
   assert.equal(run({ categories: [knit, goods] }, { categories: [knit, goods] }).labels, labelsText(fresh))
   const main = { categories: [knit, goods], labels: fresh }
   // A category renamed adds its labels after main's, and its old ones stay; a role new on an old category
-  // comes after every label already there, in the order added.
-  const renamed = { ...copy('goods-selling'), status: 'beta', number: Math.max(knit.number, goods.number) + 1 }
+  // comes after every label already there too: the new ones by category name.
+  const renamed = { ...copy('goods-selling'), status: 'beta' }
   const grown = { ...knit, roles: [...knit.roles, { role: 'shop', listings: 'offers' }] }
   const ran = run({ categories: [grown, renamed], labels: fresh }, main)
   assert.equal(ran.stderr, stale)
-  assert.equal(ran.labels, labelsText([...fresh, 'knitting/shop', 'goods-selling/knitter', 'goods-selling/client']))
+  assert.equal(ran.labels, labelsText([...fresh, 'goods-selling/knitter', 'goods-selling/client', 'knitting/shop']))
   // Current, it passes.
   assert.equal(run({ categories: [knit, goods], labels: fresh }, main).stderr, directoryStale)
   // A label on main gone here fails, and is written back where it was; one only here, not on main and
   // of no category here, is left out.
-  const lost = run({ categories: [knit], labels: ['people', 'knitting/knitter', 'knitting/client', 'goods/knitter', 'felting/knitter'] }, main)
+  const lost = run({ categories: [knit], labels: ['people', 'goods/knitter', 'knitting/knitter', 'knitting/client', 'felting/knitter'] }, main)
   assert.equal(lost.stderr, `${directoryStale}labels.json:\n  - "goods/client" is gone, and on main: a label stays for good, or a reported profile with it could be left out\n${labelsStale}`)
   assert.equal(lost.labels, labelsText(fresh))
   // One that is no list, such as one left mid-merge, is only stale, and written again.
@@ -321,14 +317,14 @@ test('a category live on main may grow, and change its suggestions in any way: e
   const grown: { [name: string]: (category: any) => void } = {
     'new-field': (m) => {
       m.listing.colour = { type: 'choice', values: ['red', 'blue'] }
-      m.review.warm = { type: 'choice', values: ['yes', 'no'], when: { again: ['yes'] } }
+      m.listing.warm = { type: 'choice', values: ['yes', 'no'], when: { kind: ['jumper'] } }
     },
     'new-value': (m) => m.listing.kind.values.push('shawl'),
     'new-hourly': (m) => (m.listing.deposit.hourly = true),
     'new-role': (m) => m.roles.push({ role: 'shop', listings: 'offers' }),
     'wider-roles': (m) => {
       delete m.listing.photos.roles
-      m.review.onTime.roles.push('client')
+      m.listing.days.roles.push('client')
     },
     'wider-when': (m) => {
       m.listing.size.when.kind.push('hat')
@@ -347,6 +343,7 @@ test('a category live on main may grow, and change its suggestions in any way: e
       m.listing.meet.ask.start = { way: 'day' }
       m.preview = ['description']
       m.icon = 'scissors'
+      m.handshake = 'Shake hands before you send yarn.'
     },
     'order': (m) => {
       m.roles.reverse()
@@ -364,7 +361,7 @@ test('a category live on main may grow, and change its suggestions in any way: e
   main[Object.keys(grown).indexOf('own-list-to-shared')]!.listing.languages.values = Object.keys(json('lists.json').languages)
   here[Object.keys(grown).indexOf('own-list-to-shared')]!.listing.languages.values = 'languages'
   // Beta on main: it may become live, change in any way, or go.
-  const plain = (name: string) => ({ name, summary: 'Knitters knit to order.', status: 'beta', number: numberOf(name), roles: [{ role: 'knitter', listings: 'offers' }], listing: {} })
+  const plain = (name: string) => ({ name, summary: 'Knitters knit to order.', status: 'beta', roles: [{ role: 'knitter', listings: 'offers' }], listing: {} })
   main.push({ ...copy('beta-to-live'), status: 'beta' }, { ...copy('beta-breaks'), status: 'beta' }, { ...copy('beta-gone'), status: 'beta' })
   here.push(copy('beta-to-live'), plain('beta-breaks'))
   assert.equal(run({ categories: here }, { categories: main }).stderr, stale)
@@ -373,17 +370,13 @@ test('a category live on main may grow, and change its suggestions in any way: e
 test('a category live on main only grows, on its rules: each of these fails, saying what broke and why', () => {
   const posted = (kind: string, rest: string) => `${kind}s already posted ${rest} would stop fitting`
   // A role is taken away from a category with no field kept for it, so only the role is said.
-  const plain = (name: string) => ({ ...copy(name), listing: { description: { type: 'text' } }, preview: undefined, review: undefined })
+  const plain = (name: string) => ({ ...copy(name), listing: { description: { type: 'text' } }, preview: undefined })
   const broken: [name: string, change: ((category: any) => void) | 'gone', messages: string[], from?: (name: string) => any][] = [
     ['gone', 'gone', ['is gone: its profiles, and all they posted, would be left with no category']],
     ['back-to-beta', (m) => (m.status = 'beta'), ['/status is beta: a live category never goes back']],
-    ['renumbered', (m) => (m.number += 1000), [`/number is ${numberOf('renumbered') + 1000}, and ${numberOf('renumbered')} on main: apps tell categories apart by it, so a live category keeps its own`]],
     ['role-gone', (m) => m.roles.pop(), ['/roles: "client" is gone: every client profile would be left with no role'], plain],
     ['listings-swapped', (m) => (m.roles[1].listings = 'offers'), ["/roles: client's listings are offers, and requests on main: every client profile would change what it is"]],
-    ['field-gone', (m) => {
-      delete m.listing.yarns
-      delete m.review.again
-    }, [`/listing/yarns is gone: ${posted('listing', 'that hold yarns')}`, `/review/again is gone: ${posted('review', 'that hold again')}`]],
+    ['field-gone', (m) => delete m.listing.yarns, [`/listing/yarns is gone: ${posted('listing', 'that hold yarns')}`]],
     ['type-changed', (m) => (m.listing.days = { type: 'text' }), [`/listing/days/type is text, and number on main: ${posted('listing', 'that hold days')}`]],
     ['several-added', (m) => (m.listing.shop.several = true), [`/listing/shop takes several answers, and one answer on main: ${posted('listing', 'that hold shop')}`]],
     ['several-dropped', (m) => delete m.listing.wearer.several, [`/listing/wearer takes one answer, and several answers on main: ${posted('listing', 'that hold wearer')}`]],
@@ -416,13 +409,7 @@ test('a category live on main only grows, on its rules: each of these fails, say
       '/listing/chest/unit is none, and centimetres on main: listings already posted that hold chest would keep their number and change its meaning',
       '/listing/days/unit is hours, and days on main: listings already posted that hold days would keep their number and change its meaning',
     ]],
-    ['roles-narrowed', (m) => {
-      m.listing.yarns.roles = ['knitter']
-      m.review.again.roles = ['client']
-    }, [
-      '/listing/yarns/roles: client is left out: listings by client already posted that hold yarns would stop fitting',
-      '/review/again/roles: knitter is left out: reviews of knitter already posted that hold again would stop fitting',
-    ]],
+    ['roles-narrowed', (m) => (m.listing.yarns.roles = ['knitter']), ['/listing/yarns/roles: client is left out: listings by client already posted that hold yarns would stop fitting']],
     ['new-when', (m) => (m.listing.yarns.when = { kind: ['jumper'] }), [`/listing/yarns/when names kind, which it did not on main: ${posted('listing', 'that hold yarns, and whose kind is not jumper,')}`]],
     ['when-value-gone', (m) => (m.listing.size.when.kind = ['jumper']), [`/listing/size/when/kind: "cardigan" is gone: ${posted('listing', 'that hold size, and whose kind is cardigan,')}`]],
   ]
@@ -465,5 +452,39 @@ test('with no copy of main, nothing is compared, and with one the check says how
     assert.equal(check(main).stdout, '1 category files: each passes, and directory.json, directory.md and labels.json are current; 1 live on main, and each only grows\n')
   } finally {
     for (const at of [dir, main]) rmSync(at, { recursive: true, force: true })
+  }
+})
+
+test('check.sh stops when the commit it compares with lacks categories/, lists.json or labels.json', () => {
+  // A git checkout of its own, beside a copy of check.sh, with this checkout's packages so it installs none.
+  const dir = mkdtempSync(join(tmpdir(), 'categories-'))
+  try {
+    const here = fileURLToPath(new URL('../', import.meta.url))
+    mkdirSync(join(dir, 'format'))
+    copyFileSync(join(here, 'check.sh'), join(dir, 'format/check.sh'))
+    cpSync(join(here, 'package-lock.json'), join(dir, 'format/package-lock.json'), { preserveTimestamps: true })
+    symlinkSync(join(here, 'node_modules'), join(dir, 'format/node_modules'))
+    const git = (...args: string[]) => {
+      const ran = spawnSync('git', ['-C', dir, '-c', 'user.name=check', '-c', 'user.email=check@example.com', ...args], { encoding: 'utf8' })
+      assert.equal(ran.status, 0, ran.stderr)
+      return ran.stdout.trim()
+    }
+    git('init', '--quiet')
+    for (const missing of ['categories', 'lists.json', 'labels.json']) {
+      rmSync(join(dir, 'categories'), { recursive: true, force: true })
+      mkdirSync(join(dir, 'categories'))
+      writeFileSync(join(dir, 'categories/knitting.json'), JSON.stringify(knitting))
+      writeFileSync(join(dir, 'lists.json'), JSON.stringify(json('lists.json')))
+      writeFileSync(join(dir, 'labels.json'), labelsText(['people', 'knitting/knitter', 'knitting/client']))
+      rmSync(join(dir, missing), { recursive: true })
+      git('add', '--all')
+      git('commit', '--quiet', '--allow-empty', '-m', `no ${missing}`)
+      const commit = git('rev-parse', 'HEAD')
+      const ran = spawnSync('bash', [join(dir, 'format/check.sh'), commit], { encoding: 'utf8', env: { ...process.env, CI: '' } })
+      assert.equal(ran.status, 1, missing)
+      assert.ok(ran.stderr.endsWith(`${commit} lacks categories/, lists.json or labels.json: live categories cannot be compared with it\n`), ran.stderr)
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
   }
 })

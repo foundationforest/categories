@@ -4,7 +4,6 @@
   "description": "Repairs and small jobs in a home, not renovations or building work. Garden work is home-gardening, and cleaning is home-cleaning.",
   "status": "beta",
   "icon": "wrench",
-  "number": 6,
   "roles": [
     { "role": "repairer", "listings": "offers" },
     { "role": "client", "listings": "requests" }
