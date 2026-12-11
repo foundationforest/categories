@@ -385,8 +385,6 @@ const people: People = {
   summary: 'Your one profile in no category, where you connect with people you know.',
   description: 'Trust is about a person, so it lives here.',
 }
-/** The one label that ever left labels.json: People's before it was renamed, while nothing was launched. */
-const LEFT = 'personal'
 if (problems.size === 0) {
   const listed = categories
     .map(({ name, summary, description, status, icon, roles }) => ({ name, summary, description, status, icon, roles: roles.map(({ role, listings }: any) => ({ role, listings })) }))
@@ -414,12 +412,12 @@ if (problems.size === 0) {
   // The labels: people, then main's, or with nothing compared this checkout's, then each one new here.
   const here = readIn(ROOT, 'labels.json')
   const labelsHere = labelsIn(here)
-  const labels = [PEOPLE, ...(labelsMain ?? labelsHere).filter((label) => label !== PEOPLE && label !== LEFT)]
+  const labels = [PEOPLE, ...(labelsMain ?? labelsHere).filter((label) => label !== PEOPLE)]
   for (const label of listed.flatMap(({ name, roles }) => roles.map(({ role }: any) => `${name}/${role}`))) {
     if (!labels.includes(label)) labels.push(label)
   }
   // A file here that is no list, such as one left mid-merge, is only stale.
-  const gone = Array.isArray(here) ? (labelsMain ?? []).filter((label) => label !== LEFT && !labelsHere.includes(label)) : []
+  const gone = Array.isArray(here) ? (labelsMain ?? []).filter((label) => !labelsHere.includes(label)) : []
   const written = {
     'directory.json': `${JSON.stringify({ people, categories: listed }, null, 2)}\n`,
     'directory.md': `${lines.join('\n')}\n`,

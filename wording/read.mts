@@ -1,8 +1,8 @@
 // read: how an answer reads in plain English, for a screen: as a line, such as a card's or a search
 // result's, or with `full` as the full listing shows it. Words for people, not part of the format, which
 // assumes no language: a program may word things its own way. It sits apart from format/, and imports
-// only the package's public browser entry, since it moves out of this repo later. Its few date helpers
-// are its own copies for the same reason.
+// only the browser entry, from its source here, format/src/browser.ts, since it moves out of this repo
+// later. Its few date helpers are its own copies for the same reason.
 
 import { WEEKDAYS, labelOf, type Asked, type DateValue, type Field, type Lists, type NumberValue, type PlaceValue, type PriceValue, type Unit, type Weekday } from '../format/src/browser.ts'
 

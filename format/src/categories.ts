@@ -65,14 +65,13 @@ export type Category = {
   roles: Role[]
   listing: Fields
   preview?: string[]
-  /** A suggestion: when a handshake makes sense here, in one line. Left out: HANDSHAKE_LINE. */
+  /** A suggestion: when a handshake makes sense here, in one line, for an app to show where people deal. */
   handshake?: string
 }
 /**
  * People's label: one word, no role and no slash, so no category's label, `<category>/<role>`, is ever it.
  * People is each person's one profile in no category, where they connect with people they know: trust is
- * about a person, not a role, so it lives here. It holds connections, reports and the handshakes it
- * keeps, and nothing else.
+ * about a person, not a role, so it lives here. It holds connections and reports, and nothing else.
  */
 export const PEOPLE = 'people'
 /** People as the directory holds it: its name and its words. */
@@ -87,7 +86,7 @@ export type Lists = { [list: string]: { [value: string]: string } }
  */
 export type Files = { directory: Directory; labels: string[]; lists: Lists; categories: Category[] }
 
-const KINDS = ['listing', 'review', 'report', 'connection', 'handshake'] as const
+const KINDS = ['listing', 'review', 'report', 'connection'] as const
 /** The kinds of entry, each at `<kind>/<id>` in a profile's folder. */
 export type Kind = (typeof KINDS)[number]
 /** The kinds that fit only in a category profile, each with why. */
@@ -106,25 +105,22 @@ const PEOPLE_ONLY: { [kind in Kind]?: string } = {
  * the one key says which. An index counts by the profile id; a folder only stands in.
  */
 export type Subject = { profileId: string } | { folder: string }
-/** Where a listing is: its folder, and its path there, `listing/<id>`, as an entry names its own. */
-export type ListingAt = { folder: string; path: string }
 /**
- * The name a handshake goes by: in a review or a report, the bytes of the one its subject gave its writer;
- * and the kind a profile keeps one it received as, locked, its body `{ handshake }` alone. Never a field
- * of a category's, so no form asks it.
+ * A review's listing: the folder it is in, and its id there, the one segment after `listing/` in its
+ * path. The subject's or the writer's own: a seller reviewing a buyer names the seller's listing.
+ */
+export type ListingAt = { folder: string; id: string }
+/**
+ * The name a handshake goes by in a review or a report: the bytes of the one its subject gave its writer.
+ * Never a field of a category's, so no form asks it.
  */
 export const HANDSHAKE = 'handshake'
-/** What a handshake makes sense before, where a category says nothing of its own. */
-export const HANDSHAKE_LINE = 'Shake hands before you pay or hand anything over.'
-/** When a handshake makes sense in `category`: its own line, or else HANDSHAKE_LINE, as for People. */
-export const handshakeOf = (category: Category | undefined): string => category?.handshake ?? HANDSHAKE_LINE
 /** What each kind holds that the app attaches, never a form: checked by checkEntry, and never in ask. */
 const ATTACHED: { [kind in Kind]: readonly string[] } = {
   listing: [],
   review: ['subject', 'listing', HANDSHAKE],
   report: ['subject', HANDSHAKE],
   connection: ['subject'],
-  handshake: [HANDSHAKE],
 }
 
 // How each type is written, for TypeScript programs.
@@ -168,7 +164,6 @@ export const SHARED: { [kind in Kind]: Fields } = {
     text: { type: 'text', ask: { label: 'Report', question: 'What is fake or a scam about it?', long: true } },
   },
   connection: {},
-  handshake: {},
 }
 
 /**
@@ -261,7 +256,12 @@ export type Categories = {
   match(field: Named, a: unknown, b: unknown, options?: Options): boolean
 }
 
-const isObject = (v: unknown): v is { [key: string]: unknown } => typeof v === 'object' && v !== null && !Array.isArray(v)
+/** A plain object, as JSON.parse makes one: never a list, a Date, a Map or an instance of a class. */
+const isObject = (v: unknown): v is { [key: string]: unknown } => {
+  if (typeof v !== 'object' || v === null) return false
+  const proto = Object.getPrototypeOf(v)
+  return proto === Object.prototype || proto === null
+}
 const has = (v: { [key: string]: unknown }, key: string) => Object.hasOwn(v, key)
 /** Whether an object holds only these keys. */
 const only = (v: { [key: string]: unknown }, keys: readonly string[]) => Object.keys(v).every((key) => keys.includes(key))
@@ -414,7 +414,7 @@ const isPlace = (v: unknown): boolean =>
   LAT.test(v.lat) &&
   typeof v.lon === 'string' &&
   LON.test(v.lon) &&
-  Number.isInteger(v.radiusKm) &&
+  Number.isSafeInteger(v.radiusKm) &&
   (v.radiusKm as number) >= 0
 const isDate = (v: unknown): boolean => {
   if (!isObject(v) || !only(v, ['on', 'from', 'to', 'every', 'start', 'end', 'zone'])) return false
@@ -510,12 +510,12 @@ const isProfileId = (v: unknown) => {
 /** Whom `v` names, shaped as a subject: one key, profileId or folder. */
 const isSubject = (v: unknown): v is Subject =>
   isObject(v) && Object.keys(v).length === 1 && (has(v, 'profileId') ? isProfileId(v.profileId) : has(v, 'folder') && isFolderId(v.folder))
-/** The folder a subject names, when it names one: then a listing, and a handshake's giver, are there. */
+/** The folder a subject names, when it names one: then a handshake's giver is there. */
 const folderOf = (subject: unknown): string | undefined => (isSubject(subject) && 'folder' in subject ? subject.folder : undefined)
 const SUBJECT_TAKES = 'one key: profileId, its profile id, for a verified profile, or folder, its folder id, for one with no verification; each 32 bytes in base58'
-/** A listing's path: listing/, then one path segment, as hosts writes one. */
-const LISTING_PATH = /^listing\/[a-z0-9][a-z0-9._-]{0,63}$/
-const LISTING_TAKES = '{ folder, path }: the folder id the listing is in, and its path there, listing/<id>'
+/** One path segment, as hosts writes one: a listing's id, its path listing/<id>. */
+const SEGMENT = /^[a-z0-9][a-z0-9._-]{0,63}$/
+const LISTING_TAKES = "{ folder, id }: the folder id the listing is in, and its id there, the one segment after listing/ in its path"
 
 const BASE64URL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
 /** Bytes from base64url without padding, in their one spelling, or null: no bit left over may be set. */
@@ -581,13 +581,14 @@ const signedValue = (bytes: Uint8Array): { [key: string]: unknown } | string => 
 const HANDSHAKE_KEYS = ['v', 'folder', 'key', 'time', HANDSHAKE]
 const HANDSHAKE_TAKES = "the bytes of a handshake, as signed, in base64url without padding: signed text of { v, folder, key, time, handshake }, v 1, folder the giver's folder id, key the id of the giver's access key that signed it, 32 characters of lowercase hex, time whole milliseconds since 1970, and handshake whom it is for, shaped as a subject"
 /**
- * Why `value` is no handshake, or null when it is one, as far as needs no signature: signed text whose
- * value is { v: 1, folder, key, time, handshake } and nothing else, from the subject's folder where the
- * subject is a folder. The signature, the key's write right and end, whom it is for, and whether the
- * giver's folder shows a subject's profile id, are each index's.
+ * Why `value` is no handshake, or null when it is one, as far as needs no key: signed text whose value is
+ * { v: 1, folder, key, time, handshake } and nothing else, for someone other than its giver, and from the
+ * subject's folder where `subject` is a folder. `value` is its bytes, or them in base64url. The
+ * signature, whether it counts, whom it is for, and whether the giver's folder shows a subject's profile
+ * id, are each index's.
  */
 const handshakeWrong = (value: unknown, subject?: unknown): string | null => {
-  const bytes = fromBase64url(value)
+  const bytes = value instanceof Uint8Array ? value : fromBase64url(value)
   if (!bytes) return `${HANDSHAKE} takes ${HANDSHAKE_TAKES}`
   const signed = signedValue(bytes)
   if (typeof signed === 'string') return `${HANDSHAKE} takes ${signed}`
@@ -601,10 +602,38 @@ const handshakeWrong = (value: unknown, subject?: unknown): string | null => {
     (signed.time as number) >= 0 &&
     isSubject(signed[HANDSHAKE])
   if (!fits) return `${HANDSHAKE} takes ${HANDSHAKE_TAKES}`
+  if (folderOf(signed[HANDSHAKE]) === signed.folder) return `${HANDSHAKE} is for its giver's own folder: a handshake is given to someone else`
   const from = folderOf(subject)
   if (from !== undefined && signed.folder !== from) return `${HANDSHAKE} is given by the subject: its folder is the subject's`
   return null
 }
+/**
+ * Why `handshake` is no handshake, or null when it is one, as far as needs no key, as checkEntry checks a
+ * review's or a report's: for an app to check one it is given before it keeps it. `handshake` is its bytes
+ * as signed, or them in base64url without padding, as a review carries them.
+ */
+export const checkHandshake = (handshake: Uint8Array | string): string | null => handshakeWrong(handshake)
+
+/** hosts' object keys. */
+const KEY = /^[a-z][a-zA-Z0-9]{0,63}$/
+/** Half of a surrogate pair alone: with the u flag, a whole pair is one character, and never matches. */
+const LONE = /[\uD800-\uDFFF]/u
+/**
+ * Whether `v` is JSON as hosts narrows it, which hosts refuses to store otherwise: text with no half of a
+ * surrogate pair alone, whole numbers within 2^53, lists with no holes, plain objects with keys as hosts
+ * spells them; never undefined or anything else. hosts also stops at 16 deep, which no answer reaches.
+ */
+const isNarrow = (v: unknown): boolean => {
+  if (v === null || typeof v === 'boolean') return true
+  if (typeof v === 'number') return Number.isSafeInteger(v)
+  if (typeof v === 'string') return !LONE.test(v)
+  if (Array.isArray(v)) {
+    for (let i = 0; i < v.length; i++) if (!(i in v) || !isNarrow(v[i])) return false
+    return true
+  }
+  return isObject(v) && Object.entries(v).every(([key, inner]) => KEY.test(key) && isNarrow(inner))
+}
+const NARROW = 'JSON as hosts stores it: text with no half of a surrogate pair alone, whole numbers within 2^53, lists with no holes, plain objects, nothing undefined'
 
 // Question 2: do two answers match?
 
@@ -727,8 +756,6 @@ export function fromFiles({ directory, labels, lists, categories: given }: Files
       if (typeof profile === 'string') return profile
       const { category, role, kind } = profile
       if (!isObject(body)) return `a ${kind} is an object of its fields`
-      // A handshake kept: the bytes received, and nothing else.
-      if (kind === 'handshake') return has(body, HANDSHAKE) && only(body, [HANDSHAKE]) ? handshakeWrong(body[HANDSHAKE]) : `a handshake holds ${HANDSHAKE} alone: the bytes of the handshake received`
       if (kind !== 'listing' && !has(body, 'subject')) return `a ${kind} names its subject: ${SUBJECT_TAKES}`
       const fields = fieldsOf(category, kind)
       const each = kind === 'listing' && holdsSpots(category!, role)
@@ -737,10 +764,8 @@ export function fromFiles({ directory, labels, lists, categories: given }: Files
         // What the app attaches, each as the standards spell it; a handshake last, below.
         if (ATTACHED[kind].includes(key)) {
           if (key === 'subject' && !isSubject(value)) return `subject takes ${SUBJECT_TAKES}`
-          if (key === 'listing') {
-            if (!(isObject(value) && only(value, ['folder', 'path']) && isFolderId(value.folder) && typeof value.path === 'string' && LISTING_PATH.test(value.path))) return `listing takes ${LISTING_TAKES}`
-            const subject = folderOf(body.subject)
-            if (subject !== undefined && value.folder !== subject) return "listing is in the subject's folder, where the subject is a folder"
+          if (key === 'listing' && !(isObject(value) && only(value, ['folder', 'id']) && isFolderId(value.folder) && typeof value.id === 'string' && SEGMENT.test(value.id))) {
+            return `listing takes ${LISTING_TAKES}`
           }
           continue
         }
@@ -764,6 +789,9 @@ export function fromFiles({ directory, labels, lists, categories: given }: Files
         if (!Array.isArray(answers) || answers.length === 0 || !distinct(answers) || !answers.every((v) => fitsOne(field, v, lists))) return `${key} takes ${takes(field, each)}`
         if (field.type === 'photo' && !answers.every((sha256) => fileNames.includes(sha256))) return `${key} names a file the entry does not name`
       }
+      // What hosts refuses to store and a field's own check lets through: a hole in a list, half of a
+      // surrogate pair alone, an end left undefined. hosts checks an entry's path and its files; this, its body.
+      for (const [key, value] of Object.entries(body)) if (!isNarrow(value)) return `${key} is not ${NARROW}`
       return has(body, HANDSHAKE) && ATTACHED[kind].includes(HANDSHAKE) ? handshakeWrong(body[HANDSHAKE], body.subject) : null
     },
 

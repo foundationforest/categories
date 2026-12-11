@@ -12,8 +12,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { handshakeOf as handshakeGiven, labelOf as labelGiven, loadCategories as loadGiven, previewOf as previewGiven, valuesOf as valuesGiven, type Files } from '../src/browser.ts'
-import { HANDSHAKE, HANDSHAKE_LINE, PEOPLE, SHARED, handshakeOf, labelOf, loadCategories, nameWords, previewOf, valuesOf, type Categories, type Category, type Directory, type Named } from '../src/index.ts'
+import { checkHandshake as checkGiven, labelOf as labelGiven, loadCategories as loadGiven, previewOf as previewGiven, valuesOf as valuesGiven, type Files } from '../src/browser.ts'
+import { HANDSHAKE, PEOPLE, SHARED, checkHandshake, labelOf, loadCategories, nameWords, previewOf, valuesOf, type Categories, type Category, type Directory, type Named } from '../src/index.ts'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 const json = (path: string) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'))
@@ -50,6 +50,12 @@ const both = <M extends Method>(method: M, ...args: Parameters<Categories[M]>): 
   return answer
 }
 const check = (...args: Parameters<Categories['checkEntry']>) => both('checkEntry', ...args)
+/** A checkEntry on both entries with what JSON cannot carry, such as a hole or undefined: the last tests do not make it again. */
+const direct = (...args: Parameters<Categories['checkEntry']>) => {
+  const answer = categories.checkEntry(...args)
+  assert.equal(browser.checkEntry(...args), answer)
+  return answer
+}
 const ask = (...args: Parameters<Categories['ask']>) => both('ask', ...args)
 const mine = (kind: string, body: unknown) => check(PEOPLE, kind, body)
 const askMine = (kind: string) => ask(PEOPLE, kind)
@@ -116,6 +122,7 @@ const T = 1764590400000
 /** A handshake's value: given from the giver's folder, for `to`, with `more` if given. */
 const shake = (to: object = { folder: writer.folder }, more: object = {}) => ({ v: 1, folder: giver.folder, key: KEY_ID, time: T, [HANDSHAKE]: to, ...more })
 const handshake = signedText(shake())
+const NARROW = 'JSON as hosts stores it: text with no half of a surrogate pair alone, whole numbers within 2^53, lists with no holes, plain objects, nothing undefined'
 const HANDSHAKE_TAKES = `${HANDSHAKE} takes the bytes of a handshake, as signed, in base64url without padding: signed text of { v, folder, key, time, handshake }, v 1, folder the giver's folder id, key the id of the giver's access key that signed it, 32 characters of lowercase hex, time whole milliseconds since 1970, and handshake whom it is for, shaped as a subject`
 
 test('the package reads a checkout: this one, by default or named, and the test category', () => {
@@ -146,7 +153,7 @@ test('the label, the kind and the body are named before any field', () => {
   assert.equal(check('weaving/weaver', 'listing', {}), 'weaving is not a category in the directory')
   assert.equal(check('knitting/seller', 'listing', {}), 'seller is not a role in knitting: its roles are knitter, client')
   for (const label of ['knitting', 'knitting/knitter/hats', '', 'People']) assert.equal(check(label, 'listing', {}), `${label} is not a label: people, or <category>/<role>`)
-  assert.equal(check(KNITTER, 'offer', {}), 'offer is not a kind of entry: the kinds are listing, review, report, connection and handshake')
+  assert.equal(check(KNITTER, 'offer', {}), 'offer is not a kind of entry: the kinds are listing, review, report and connection')
   assert.equal(check(KNITTER, 'listing', null), 'a listing is an object of its fields')
   assert.equal(check(KNITTER, 'listing', ['hat']), 'a listing is an object of its fields')
 })
@@ -301,6 +308,40 @@ test("photo: one of the files the entry names beside its body, by its SHA-256; l
   }
 })
 
+test("a body is JSON as hosts stores it: what hosts refuses, checkEntry refuses, and hosts checks the path and the files", () => {
+  // A hole in a list.
+  assert.equal(direct(KNITTER, 'listing', { yarns: [, 'merino'] }), `yarns is not ${NARROW}`)
+  assert.equal(direct(KNITTER, 'listing', { yarns: Array(2) }), `yarns is not ${NARROW}`)
+  assert.equal(direct(CLIENT, 'listing', { due: { every: [, 'monday'] } }), `due is not ${NARROW}`)
+  // Half of a surrogate pair alone, in a title or in words. A whole pair is one character, and fits.
+  for (const text of ['\uD83E', 'Merino \uDDF6', '\uDDF6\uD83E']) {
+    assert.equal(direct(KNITTER, 'listing', { title: text }), `title is not ${NARROW}`, JSON.stringify(text))
+    assert.equal(direct(CLIENT, 'review', { subject, text }), `text is not ${NARROW}`, JSON.stringify(text))
+  }
+  assert.equal(listing('knitter', { title: 'Merino \uD83E\uDDF6' }), null)
+  // An end left undefined.
+  assert.equal(direct(KNITTER, 'listing', { days: { from: undefined, to: '3' } }), `days is not ${NARROW}`)
+  // Only plain objects: a body, an answer or a subject made by a class, or with another prototype, is none.
+  class Price {
+    amount = '40'
+    currency = 'EUR'
+  }
+  assert.equal(direct(KNITTER, 'listing', { deposit: new Price() }), 'deposit takes { amount, currency }: amount as decimal text and currency a code such as USD, for the whole deal; the amount is for one spot')
+  for (const body of [new Map(), new Date(0), Object.assign(new (class Body {})(), { title: 'Merino hats' }), Object.assign(Object.create({}), { title: 'Merino hats' })]) {
+    assert.equal(direct(KNITTER, 'listing', body), 'a listing is an object of its fields')
+  }
+  assert.equal(direct(CLIENT, 'review', { subject: Object.assign(Object.create({}), subject) }), `subject takes ${SUBJECT_TAKES}`)
+  // An object with no prototype, as some parsers make one, is plain.
+  assert.equal(direct(KNITTER, 'listing', Object.assign(Object.create(null), { title: 'Merino hats', deposit: Object.assign(Object.create(null), { amount: '40', currency: 'EUR' }) })), null)
+  // radiusKm, the one JSON number: whole, within 2^53.
+  const area = 'area takes { lat, lon, radiusKm }: lat and lon as decimal text, and radiusKm in whole kilometres'
+  assert.equal(listing('client', { ...inPerson, area: { ...madrid, radiusKm: 2 ** 53 - 1 } }), null)
+  for (const radiusKm of [2 ** 53, 1e300]) assert.equal(listing('client', { ...inPerson, area: { ...madrid, radiusKm } }), area)
+  for (const radiusKm of [Infinity, NaN]) assert.equal(direct(CLIENT, 'listing', { ...inPerson, area: { ...madrid, radiusKm } }), area)
+  // The files are hosts' to check: checkEntry reads only their SHA-256s, for a photo.
+  assert.equal(listing('knitter', { photos: [photo.sha256] }, [{ sha256: photo.sha256 }]), null)
+})
+
 test('a field kept for some roles fits only a listing by one of them', () => {
   assert.equal(listing('client', { photos: [photo.sha256] }, [photo]), 'photos is for listings by knitter')
   assert.equal(listing('knitter', { due: { on: '2026-12-01' } }), 'due is for listings by client')
@@ -318,7 +359,7 @@ test('a field with when is held only where the fields it names hold one of its v
   assert.equal(listing('knitter', { handover: ['shipped', 'in-person'], area: madrid }), null)
 })
 test('a review holds a score and words, the same in every category, and names its subject', () => {
-  const at = { folder: giver.folder, path: 'listing/jumper' }
+  const at = { folder: giver.folder, id: 'jumper' }
   for (const label of [KNITTER, CLIENT]) assert.equal(check(label, 'review', { subject, score: '8.5', text: 'Warm and well made.', listing: at }), null)
   assert.equal(check(CLIENT, 'review', { subject }), null)
   for (const score of ['1', '10', '10.0', '9.5']) assert.equal(check(CLIENT, 'review', { subject, score }), null)
@@ -370,29 +411,20 @@ test('a subject is one key: a profile id for a verified profile, or a folder id 
   }
 })
 
-test("a review may name the listing it is about: its folder and its path, in the subject's folder where the subject is a folder", () => {
+test("a review may name the listing it is about: its folder and its id there, the subject's or the writer's own", () => {
   const review = (listing: unknown, about: object = subject) => check(CLIENT, 'review', { subject: about, score: '9', listing })
-  for (const path of ['listing/jumper', 'listing/2027-01-socks', 'listing/a', `listing/${'a'.repeat(64)}`, 'listing/hat_2.v1']) {
-    assert.equal(review({ folder: giver.folder, path }), null, path)
-  }
-  // A verified subject's listing is in any folder: the index knows which folders show its profile id.
-  assert.equal(review({ folder: writer.folder, path: 'listing/jumper' }), null)
-  const takes = 'listing takes { folder, path }: the folder id the listing is in, and its path there, listing/<id>'
-  for (const path of ['listing/', 'listing/Jumper', 'listing/-hat', `listing/${'a'.repeat(65)}`, 'listing/jumper/2', 'offer/jumper', 'review/jumper', '/listing/jumper', 'listing', 7]) {
-    assert.equal(review({ folder: giver.folder, path }), takes, String(path))
-  }
-  for (const wrong of [`${giver.folder}/listing/jumper`, { path: 'listing/jumper' }, { folder: giver.folder }, { folder: 'jumper', path: 'listing/jumper' }, { profileId: giver.profileId, path: 'listing/jumper' }, { folder: giver.folder, path: 'listing/jumper', id: 'jumper' }, [giver.folder, 'listing/jumper'], null]) {
+  for (const id of ['jumper', '2027-01-socks', 'a', 'a'.repeat(64), 'hat_2.v1']) assert.equal(review({ folder: giver.folder, id }), null, id)
+  // Whose it is, the subject's or the writer's, is each index's to check: a seller reviewing a buyer names
+  // the seller's own listing, so any folder fits here, whoever the subject is.
+  for (const about of [subject, { folder: giver.folder }]) assert.equal(review({ folder: writer.folder, id: 'jumper' }, about), null)
+  const takes = 'listing takes { folder, id }: the folder id the listing is in, and its id there, the one segment after listing/ in its path'
+  for (const id of ['', 'Jumper', '-hat', '.hat', 'a'.repeat(65), 'jumper/2', 'listing/jumper', 7]) assert.equal(review({ folder: giver.folder, id }), takes, String(id))
+  for (const wrong of [`${giver.folder}/listing/jumper`, { id: 'jumper' }, { folder: giver.folder }, { folder: 'jumper', id: 'jumper' }, { profileId: giver.profileId, id: 'jumper' }, { folder: giver.folder, path: 'listing/jumper' }, { folder: giver.folder, id: 'jumper', path: 'listing/jumper' }, [giver.folder, 'jumper'], null]) {
     assert.equal(review(wrong), takes, JSON.stringify(wrong))
   }
-  // A subject with no verification is its folder: the listing is there.
-  const there = "listing is in the subject's folder, where the subject is a folder"
-  assert.equal(review({ folder: giver.folder, path: 'listing/jumper' }, { folder: giver.folder }), null)
-  assert.equal(review({ folder: writer.folder, path: 'listing/jumper' }, { folder: giver.folder }), there)
-  // Whatever order the body holds them in.
-  assert.equal(check(CLIENT, 'review', { listing: { folder: writer.folder, path: 'listing/jumper' }, subject: { folder: giver.folder } }), there)
 })
 
-test('People holds connections, reports and handshakes; a connection fits only there, a report and a kept handshake anywhere', () => {
+test('People holds connections and reports; a connection fits only there, a report anywhere', () => {
   assert.equal(PEOPLE, 'people')
   assert.equal(mine('report', { subject, text: 'Not who they say.' }), null)
   assert.equal(mine('report', { text: 'x' }), `a report names its subject: ${SUBJECT_TAKES}`)
@@ -413,15 +445,15 @@ test('People holds connections, reports and handshakes; a connection fits only t
   assert.equal(mine('listing', { title: 'Merino hats' }), listing)
   assert.equal(mine('listing', {}), listing)
   assert.equal(mine('review', { subject, score: '9' }), review)
-  // A vouch is no kind: a connection does its work.
-  for (const kind of ['vouch', 'offer', 'tap']) assert.equal(mine(kind, { subject }), `${kind} is not a kind of entry: the kinds are listing, review, report, connection and handshake`)
+  // A vouch is no kind: a connection does its work. Nor is a handshake: a review or a report carries one.
+  for (const kind of ['vouch', 'offer', 'tap', HANDSHAKE]) assert.equal(mine(kind, { subject }), `${kind} is not a kind of entry: the kinds are listing, review, report and connection`)
   // ask agrees: People asks a report its words, and asks nothing of a connection, whose subject the app attaches.
   assert.deepEqual(askMine('report').map((f) => f.name), ['text'])
   assert.equal(askMine('report')[0]!.question, 'What is fake or a scam about it?')
   assert.deepEqual(askMine('connection'), [])
   assert.throws(() => categories.ask(PEOPLE, 'listing'), { message: listing })
   assert.throws(() => categories.ask(PEOPLE, 'review'), { message: review })
-  assert.throws(() => categories.ask(PEOPLE, 'vouch'), { message: 'vouch is not a kind of entry: the kinds are listing, review, report, connection and handshake' })
+  assert.throws(() => categories.ask(PEOPLE, 'vouch'), { message: 'vouch is not a kind of entry: the kinds are listing, review, report and connection' })
 })
 
 // A handshake: the one the subject of a review or a report gave its writer.
@@ -445,6 +477,13 @@ test('a review or a report may carry a handshake: signed text of the giver, whom
   const from = "handshake is given by the subject: its folder is the subject's"
   assert.equal(review(handshake, { folder: writer.folder }), from)
   assert.equal(review(handshake, { profileId: writer.profileId }), null)
+  // It is given to someone else, never to its giver's own folder. Which profile id a folder shows is each
+  // index's to know, so one for the giver's own profile id fits here.
+  const own = "handshake is for its giver's own folder: a handshake is given to someone else"
+  assert.equal(review(signedText(shake({ folder: giver.folder }))), own)
+  assert.equal(review(signedText(shake({ profileId: giver.profileId }))), null)
+  // It is text in the body, which is JSON: its bytes as they are are refused, as hosts would.
+  assert.equal(direct(CLIENT, 'review', { subject, [HANDSHAKE]: Buffer.from(handshake, 'base64url') }), `${HANDSHAKE} is not ${NARROW}`)
   // Checked last, after every field and the subject.
   const score = 'score takes one number from "1" to "10" with at most one decimal, such as "8.5"'
   assert.equal(check(CLIENT, 'review', { subject, [HANDSHAKE]: 'x', score: '11' }), score)
@@ -552,7 +591,7 @@ test("a handshake's text holds v, folder, key, time and handshake, each as the s
   for (const [key, value] of wrong) assert.equal(review({ ...made, [key]: value }), HANDSHAKE_TAKES, `${key} ${JSON.stringify(value)}`)
 })
 
-test('only a handshake reads as a handshake: text shaped as an entry, an item or a request, or with any field more, does not', () => {
+test('no other signed text reads as a handshake: text shaped as an entry, an item or a request, or with any field more, does not', () => {
   // Every kind the standards sign keeps a field no other has: an entry path, an item address, a request
   // request, a handshake handshake. So text signed as one is never read as another.
   const review = (value: object) => check(CLIENT, 'review', { subject, [HANDSHAKE]: signedText(value) })
@@ -566,11 +605,12 @@ test('only a handshake reads as a handshake: text shaped as an entry, an item or
     shake(undefined, { path: 'handshake/1' }),
     shake(undefined, { address: writer.folder }),
     shake(undefined, { request: 'list' }),
-    shake(undefined, { listing: { folder: giver.folder, path: 'listing/jumper' } }),
+    shake(undefined, { listing: { folder: giver.folder, id: 'jumper' } }),
     shake(undefined, { files: [] }),
     shake(undefined, { body: {} }),
   ]) {
     assert.equal(review(value), HANDSHAKE_TAKES, JSON.stringify(value))
+    assert.equal(checkHandshake(signedText(value)), HANDSHAKE_TAKES, JSON.stringify(value))
   }
 })
 
@@ -600,34 +640,22 @@ test('the handshake pinned here, made by the standards themselves, reads as one 
   // A review by the receiver, of the giver by either id, carries it; one of anyone else's folder does not.
   for (const about of [{ folder: giver.folder }, { profileId: giver.profileId }]) assert.equal(check(CLIENT, 'review', { subject: about, score: '10', [HANDSHAKE]: pinned.bytes }), null)
   assert.equal(check(KNITTER, 'report', { subject: { folder: writer.folder }, text: 'x', [HANDSHAKE]: pinned.bytes }), "handshake is given by the subject: its folder is the subject's")
-  // The receiver keeps it as received.
-  assert.equal(check(CLIENT, HANDSHAKE, { [HANDSHAKE]: pinned.bytes }), null)
+  // An app checks it on its own, as received or as text.
+  assert.equal(checkHandshake(bytes), null)
+  assert.equal(checkHandshake(pinned.bytes), null)
 })
 
-test('a profile keeps a handshake it received as a handshake entry: its body the bytes received, and nothing else', () => {
-  for (const label of [KNITTER, CLIENT, PEOPLE]) assert.equal(check(label, HANDSHAKE, { [HANDSHAKE]: handshake }), null)
-  const alone = 'a handshake holds handshake alone: the bytes of the handshake received'
-  for (const body of [{}, { [HANDSHAKE]: handshake, subject }, { [HANDSHAKE]: handshake, time: T }, { bytes: handshake }]) assert.equal(check(CLIENT, HANDSHAKE, body), alone, JSON.stringify(body))
-  assert.equal(check(CLIENT, HANDSHAKE, null), 'a handshake is an object of its fields')
-  assert.equal(check(CLIENT, HANDSHAKE, { [HANDSHAKE]: 'x' }), HANDSHAKE_TAKES)
-  assert.equal(check(CLIENT, HANDSHAKE, { [HANDSHAKE]: signedText(shake(undefined, { path: 'handshake/1' })) }), HANDSHAKE_TAKES)
-  // It has no subject: who gave it is in its bytes, and the index checks it.
-  assert.equal(check(CLIENT, HANDSHAKE, { [HANDSHAKE]: signedText({ ...shake(), folder: writer.folder }) }), null)
-  // No form asks one.
-  for (const label of [KNITTER, PEOPLE]) assert.deepEqual(ask(label, HANDSHAKE), [])
+test('checkHandshake checks a handshake on its own, its bytes or them in base64url, as checkEntry checks one a review carries', () => {
+  assert.equal(checkGiven, checkHandshake)
+  const bytes = Buffer.from(handshake, 'base64url')
+  for (const given of [handshake, bytes, new Uint8Array(bytes)]) assert.equal(checkHandshake(given), null)
+  // From any giver, for anyone else: with no subject to hold it to, any giver fits.
+  assert.equal(checkHandshake(signedText({ ...shake({ folder: giver.folder }), folder: writer.folder })), null)
+  assert.equal(checkHandshake(signedText(shake({ folder: giver.folder }))), "handshake is for its giver's own folder: a handshake is given to someone else")
+  for (const wrong of ['x', `${handshake}=`, 7, null, [...bytes]]) assert.equal(checkHandshake(wrong as string), HANDSHAKE_TAKES, JSON.stringify(wrong))
+  assert.match(checkHandshake(new Uint8Array(0))!, /^handshake takes signed text/)
+  assert.match(checkHandshake(bytes.subarray(1))!, /^handshake takes signed text/)
 })
-
-test('when a handshake makes sense: a category may say, in one line, or else the one line every profile shows', () => {
-  assert.equal(handshakeGiven, handshakeOf)
-  assert.equal(HANDSHAKE_LINE, 'Shake hands before you pay or hand anything over.')
-  assert.equal(handshakeOf(knitting), 'Shake hands before you pay a deposit or send yarn.')
-  const { handshake: _line, ...silent } = knitting
-  assert.equal(handshakeOf(silent), HANDSHAKE_LINE)
-  // People has no category, and shows the default.
-  assert.equal(handshakeOf(categories.category(PEOPLE)), HANDSHAKE_LINE)
-  assert.equal(handshakeOf(undefined), HANDSHAKE_LINE)
-})
-
 
 // Question 2: do these two answers match?
 
@@ -887,23 +915,46 @@ test('the package imports only its own files and Node\'s, and depends on nothing
 
 // Last: every call the tests above made, made again.
 
-test('a suggestion never changes what fits: every checkEntry above answers the same with every ask and the handshake line taken out', () => {
+test('a suggestion never changes what fits or what matches: checkEntry and match answer the same with every suggestion taken out', () => {
   const plain = structuredClone(knitting)
   delete plain.handshake
   for (const field of Object.values(plain.listing)) delete field.ask
   assert.ok(JSON.stringify(plain).length < JSON.stringify(knitting).length / 2)
   const bare = loadGiven({ ...given, categories: [plain] })
-  const entries = calls.filter(([method]) => method === 'checkEntry')
+  // Every checkEntry above.
+  const entries = calls.filter(([method]) => method === 'checkEntry') as ['checkEntry', ...Parameters<Categories['checkEntry']>][]
   assert.ok(entries.length > 300)
-  for (const [, ...args] of entries) assert.equal(bare.checkEntry(...(args as Parameters<Categories['checkEntry']>)), categories.checkEntry(...(args as Parameters<Categories['checkEntry']>)), JSON.stringify(args))
-  // match takes its field as given: its suggestions, and the words ask adds, change nothing either.
-  const matches = calls.filter(([method]) => method === 'match')
-  assert.ok(matches.length > 50)
-  for (const [, field, ...rest] of matches) {
-    const { ask: _ask, label: _label, question: _question, hint: _hint, start: _start, choices: _choices, ...rules } = field as Named & { [key: string]: unknown }
-    const [a, b, options] = rest as [unknown, unknown, { today: string }]
-    assert.equal(categories.match(rules as Named, a, b, options), categories.match(field as Named, a, b, options))
+  for (const [, ...args] of entries) assert.equal(bare.checkEntry(...args), categories.checkEntry(...args), JSON.stringify(args))
+  // match, on each field as ask gives it to each role, with its suggestions and then as ask gives it with
+  // them taken out, over each pair of that field's answers in the listings above that fit, by either role.
+  const answers: { [name: string]: unknown[] } = {}
+  for (const [, label, kind, body, files] of entries) {
+    if (kind !== 'listing' || categories.checkEntry(label, kind, body, files) !== null) continue
+    for (const [name, value] of Object.entries(body as object)) if (!(answers[name] ??= []).some((other) => JSON.stringify(other) === JSON.stringify(value))) answers[name].push(value)
   }
+  let [fields, worded, pairs, met] = [0, 0, 0, 0]
+  const compared: { [type: string]: number } = {}
+  for (const label of [KNITTER, CLIENT]) {
+    const plainly = bare.ask(label)
+    for (const field of categories.ask(label)) {
+      const stripped = plainly.find((f) => f.name === field.name)!
+      fields++
+      if (stripped.question !== field.question || stripped.label !== field.label) worded++
+      for (const a of answers[field.name] ?? []) {
+        for (const b of answers[field.name] ?? []) {
+          const answer = categories.match(field, a, b, today)
+          assert.equal(categories.match(stripped, a, b, today), answer, `${label} ${field.name} ${JSON.stringify([a, b])}`)
+          pairs++
+          if (answer) met++
+          compared[field.type] = (compared[field.type] ?? 0) + 1
+        }
+      }
+    }
+  }
+  // The suggestions were there to take out, each type that matches was compared, and the pairs both meet and miss.
+  assert.ok(worded > 10, `${worded} of ${fields} fields worded`)
+  for (const type of ['choice', 'number', 'price', 'place', 'date']) assert.ok(compared[type]! > 10, `${compared[type]} pairs of ${type}`)
+  assert.ok(met > 0 && met < pairs, `${met} of ${pairs} pairs met`)
 })
 
 test('the browser entry answers every call with code from strings disallowed, as a strict content security policy does', () => {

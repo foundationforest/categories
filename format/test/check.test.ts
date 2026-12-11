@@ -301,13 +301,6 @@ test("labels.json holds every label there has ever been: people first, then main
   // With no copy of main, the labels here are kept, and each new one added.
   const kept = ['people', 'goods/knitter', 'knitting/knitter']
   assert.equal(run({ categories: [knit], labels: kept }).labels, labelsText([...kept, 'knitting/client']))
-  // personal, People's label before it was renamed, is the one label on main that may go: people takes
-  // its place, first.
-  const before = { categories: [knit, goods], labels: ['personal', ...fresh.slice(1)] }
-  const moved = run(before, before)
-  assert.equal(moved.stderr, stale)
-  assert.equal(moved.labels, labelsText(fresh))
-  assert.equal(run({ categories: [knit, goods], labels: fresh }, before).stderr, directoryStale)
 })
 
 // Each case is a category of its own, named for the case, live on main unless it says otherwise, and

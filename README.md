@@ -13,7 +13,7 @@ stored, and name no content. Everything here is [CC0](LICENSE).
 | [`categories/<name>.json`](categories/) | One category |
 | [`lists.json`](lists.json) | The shared lists a choice may name, such as `languages`; each only grows |
 | [`format/`](format/) | [The format page](format/README.md), the standard every category is written in; the icons, the check, and the package programs import |
-| [`wording/`](wording/) | How an answer reads in English, for a screen: not part of the format |
+| [`wording/`](wording/) | How an answer reads in English, and the default line on when to shake hands, for a screen: not part of the format |
 
 ## Why categories are narrow
 
@@ -25,7 +25,7 @@ did in that category: a narrower category shows them less.
 
 Trust is about the person, not a role: it lives in People, their one profile in no category, where
 they connect with people they know, and reaches their other profiles by
-[proofs](https://github.com/foundationforest/standard/blob/main/proofs/README.md) that name no
+[proofs](https://github.com/foundationforest/standards/blob/main/proofs/README.md) that name no
 profile. Ratings stay in a category, and are about skill. So splitting a category restarts only the
 ratings, which should restart when the skill changes.
 

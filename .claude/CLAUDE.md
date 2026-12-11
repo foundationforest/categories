@@ -19,11 +19,10 @@ folder, profile id, field, type, rule, suggestion; and entry, file, index, direc
 - folder: where a profile's entries are, named by its folder id. profile id: the id a verification
   proof backs, which an index counts by; a folder only stands in.
 - People: each person's one profile in no category, labelled `people`, where they connect with
-  people they know. It holds connections, reports and the handshakes it keeps, nothing else; a
-  connection fits only there, a report in any profile.
+  people they know. It holds connections and reports, nothing else; a connection fits only there,
+  a report in any profile.
 - handshake: one signed line a person gives the one they deal with, before the deal, saying it is
-  dealing with them. A review or a report may carry the one its subject gave its writer, and the
-  receiver keeps each it gets as a handshake entry.
+  dealing with them. A review or a report may carry the one its subject gave its writer.
 - feedback: what people say about a profile, its reviews and reports. A word for docs and apps,
   never a kind.
 - family: categories whose names start with the same word, such as `home-repair` and
@@ -57,7 +56,7 @@ for legal text only. Plain words, no em-dashes.
   words, says what a builder cannot guess, as reasons (why categories are narrow, why a name is
   costly to change, where to draw the line), what this repo takes now, as the Forest Foundation's
   call, and how to propose, and points to the format page; the format page, `format/README.md`, in
-  about 1,500 words, is the standard: the only prose that says what a type, a category file and an
+  about 3,700 words, is the standard: the only prose that says what a type, a category file and an
   entry hold and how a program uses the package. A cut moves each fact to the doc whose reader needs
   it, and drops only what another repo owns.
 - The format page is for people and AIs who will build categories nobody here thought of: it gives
