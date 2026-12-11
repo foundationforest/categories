@@ -229,6 +229,7 @@ What needs a key, or other entries, is each index's:
 - It is for the entry's writer: the writer's folder, or a profile id that folder shows.
 - One handshake stands behind one review and one report. Whether an entry with no handshake counts
   is the index's call: this page never requires one.
+- How many entries one writer may count toward one subject is the index's call too.
 - An entry whose subject is its own writer, by folder or by profile id, is refused.
 - A review's subject is a profile in the writer's category, and its listing belongs to the subject
   or the writer, in the review's category.
@@ -307,7 +308,8 @@ screen, and the line an app shows where a category has no `handshake` of its own
 - The giver can undo one: ending the key that signed it as of an earlier time leaves it signed by a
   key that had ended. And it can be checked only while the giver's profile entry can be read.
 - Two profiles of one person in different roles cannot be told apart, so a person can shake hands
-  with themselves across roles. One review per handshake caps it.
+  with themselves across roles. A handshake costs nothing to make, so only an index that counts one
+  review and one report from one writer about one subject caps it.
 - A review or a report that carries a handshake makes it public: who dealt with whom, and when.
 - A subject or a handshake that names a profile id can be tied to a folder only where that folder
   keeps a verification proof for it.
