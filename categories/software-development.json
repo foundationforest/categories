@@ -4,7 +4,6 @@
   "description": "Software, AI, data and automation, built and fixed remotely. Security work included; not design alone, video or hardware.",
   "status": "beta",
   "icon": "code",
-  "number": 17,
   "roles": [
     { "role": "developer", "listings": "offers" },
     { "role": "client", "listings": "requests" }

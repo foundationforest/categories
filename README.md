@@ -3,8 +3,8 @@
 A category is a kind of dealing, like tutoring or selling things you own. This repo holds
 [Forest](https://github.com/foundationforest)'s categories: each one's roles, and what their
 listings and reviews hold, so a category's entries share one shape.
-[The standard](https://github.com/foundationforest/standard) says how entries are signed and stored,
-and names no content. Everything here is [CC0](LICENSE).
+[The standards](https://github.com/foundationforest/standards) say how entries are signed and
+stored, and name no content. Everything here is [CC0](LICENSE).
 
 | Path | What it is |
 |---|---|
@@ -13,6 +13,7 @@ and names no content. Everything here is [CC0](LICENSE).
 | [`categories/<name>.json`](categories/) | One category |
 | [`lists.json`](lists.json) | The shared lists a choice may name, such as `languages`; each only grows |
 | [`format/`](format/) | [The format page](format/README.md), the standard every category is written in; the icons, the check, and the package programs import |
+| [`wording/`](wording/) | How an answer reads in English, and the default line on when to shake hands, for a screen: not part of the format |
 
 ## Why categories are narrow
 
@@ -24,7 +25,7 @@ did in that category: a narrower category shows them less.
 
 Trust is about the person, not a role: it lives in People, their one profile in no category, where
 they connect with people they know, and reaches their other profiles by
-[proofs](https://github.com/foundationforest/standard/blob/main/proofs/README.md) that name no
+[proofs](https://github.com/foundationforest/standards/blob/main/proofs/README.md) that name no
 profile. Ratings stay in a category, and are about skill. So splitting a category restarts only the
 ratings, which should restart when the skill changes.
 
@@ -67,8 +68,8 @@ Each question costs everyone who fills the form, so an answer lives in one of th
 
 A date earns a field only where someone sets a time; anything agreed later goes in messages.
 Languages earn one where the deal is in them or about them: tours, language exchange, and
-volunteering's translation. A review is a score and words: a dishonest deal is a report, an honest
-one a review, so a category seldom adds to it.
+volunteering's translation. A review is a score and words, the same in every category: a dishonest
+deal is a report, an honest one a review.
 
 ## What this repo takes now
 
@@ -78,8 +79,8 @@ where a deal gone wrong costs little:
 
 - **Beta**: nobody risks more than they could lose to a stranger without real harm before they get
   something, and a deal gone wrong is fixed tomorrow with someone else. Small works because a
-  verifier stamps each person once: whoever takes the money and vanishes leaves a reported profile,
-  and cannot start clean.
+  verifier signs for each person once: whoever takes the money and vanishes leaves a reported
+  profile, and cannot start clean.
 - **Live**: all of that, no money between people until escrow exists, and tried, posting listings
   and reviews end to end through an app and an AI. Then it only grows.
 
@@ -88,10 +89,9 @@ icon and fields are its proposer's to weigh.
 
 ## Propose
 
-1. Write `categories/<name>.json` as [the format page](format/README.md) says, numbered the highest
-   in `directory.json` plus one.
-2. Run [`format/check.sh`](format/check.sh) (Node 22.18 or later, npm and git) until it passes: it
-   rewrites a stale directory file or `labels.json`, which nobody edits by hand, and fails once;
-   then `npm test` in `format/`.
+1. Write `categories/<name>.json` as [the format page](format/README.md) says.
+2. Run [`format/check.sh`](format/check.sh) (Node 22.18 or later, npm, git and tar) until it
+   passes: it rewrites a stale directory file or `labels.json`, which nobody edits by hand, and
+   fails once; then `npm test` in `format/`.
 3. Commit the category file, both directory files and `labels.json`, and open a pull request: the
    checks run again, and the Forest Foundation reviews it.

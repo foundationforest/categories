@@ -4,7 +4,6 @@
   "description": "For adults only, online too, and never caring for children or for people who need care. A bed for help is stays-work.",
   "status": "beta",
   "icon": "hand-heart",
-  "number": 14,
   "roles": [
     { "role": "organizer", "listings": "offers" },
     { "role": "volunteer", "listings": "requests" }

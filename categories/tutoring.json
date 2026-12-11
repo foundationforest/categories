@@ -4,7 +4,6 @@
   "description": "School subjects, languages and chess; sport and fitness are sports-coaching, and practising a language for free is language-exchange. The student is whoever arranges the lessons, often a parent, who stays present for a child's lesson in person.",
   "status": "beta",
   "icon": "graduation-cap",
-  "number": 12,
   "roles": [
     { "role": "tutor", "listings": "offers" },
     { "role": "student", "listings": "requests" }

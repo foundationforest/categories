@@ -4,7 +4,6 @@
   "description": "For adults only, and never childcare. A free stay with no help is stays-free, and help for a cause with no bed is volunteering.",
   "status": "beta",
   "icon": "barn",
-  "number": 10,
   "roles": [
     { "role": "host", "listings": "offers" },
     { "role": "guest", "listings": "requests" }

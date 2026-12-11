@@ -2,7 +2,7 @@
   "name": "@foundationforest/categories",
   "version": "0.0.0",
   "private": true,
-  "description": "The Forest categories: the directory, with People, every label there has ever been, the shared lists and each category file, and the answers every program shares: checkEntry, whether an entry fits; match, whether two answers of one field match; ask, what a category asks a role; checkConnect, whether a message is a connect message, as far as needs no signature; and read, a helper that says an answer in plain English, not part of the standard. The package reads them from a categories checkout; its browser entry takes the same files as data, and runs no code made from strings. check.sh checks every category file, and writes directory.json, directory.md and labels.json from them.",
+  "description": "The Forest categories: the directory, with People, every label there has ever been, the shared lists and each category file, and the answers every program shares: checkEntry, whether an entry fits; match, whether two answers of one field match; and ask, what a category asks a role. The package reads them from a categories checkout; its browser entry takes the same files as data, and runs no code made from strings. check.sh checks every category file, and writes directory.json, directory.md and labels.json from them.",
   "license": "CC0-1.0",
   "type": "module",
   "engines": {
@@ -25,7 +25,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "check": "tsc --noEmit && tsc --noEmit -p tsconfig.browser.json",
-    "test": "node --test test/*.test.ts"
+    "test": "node --test test/*.test.ts ../wording/*.test.mts"
   },
   "devDependencies": {
     "@types/node": "22.20.2",

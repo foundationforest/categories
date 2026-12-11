@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
 import { Ajv2020, type ErrorObject } from 'ajv/dist/2020.js'
-import { FIELD_TYPES, HANDSHAKE, PEOPLE, SHARED, UNITS, WAYS, type People } from '../src/categories.ts'
+import { FIELD_TYPES, PEOPLE, SHARED, UNITS, WAYS, type People } from '../src/categories.ts'
 
 // The checkout to check: this one, or the one its first argument names, as the tests do. The second
 // names a copy of main's categories/, lists.json and labels.json to compare with, as check.sh makes
@@ -74,7 +74,7 @@ for (const code of Object.keys(isObject(lists?.countries) ? lists.countries : {}
 const valuesOf = (field: any, from: any = lists): unknown[] =>
   typeof field?.values === 'string' ? (isObject(from) && isObject(from[field.values]) ? Object.keys(from[field.values]) : []) : list(field?.values)
 
-// The types, the units, the ways and the names every listing and every review holds are the
+// The types, the units, the ways and the names every listing may hold are the
 // package's (src/categories.ts). The schema lists them too, for anyone who reads it alone; each must agree.
 const agree = (what: string, schemaList: unknown, packageList: readonly string[]) => {
   if (!isDeepStrictEqual(schemaList, [...packageList])) {
@@ -85,15 +85,13 @@ agree('types', schema.$defs?.field?.properties?.type?.enum, FIELD_TYPES)
 agree('units', schema.$defs?.field?.properties?.unit?.enum, UNITS)
 agree('ways', schema.$defs?.start?.properties?.way?.enum, WAYS)
 agree('names a listing field may not take', schema.properties?.listing?.propertyNames?.not?.enum, Object.keys(SHARED.listing))
-agree('names a review field may not take', schema.properties?.review?.propertyNames?.not?.enum, [...Object.keys(SHARED.review), HANDSHAKE])
 
 // One line per schema error, in plain words where ajv's own are unclear.
 const PLAIN: { [schemaPath: string]: string } = {
   '#/$defs/word/pattern': 'must be lowercase letters, digits and single hyphens',
   '#/$defs/line/pattern': 'must be one line of text, not only spaces',
-  '#/properties/number/type': 'must be a whole number from 1',
-  '#/properties/number/minimum': 'must be a whole number from 1',
   '#/properties/summary/maxLength': 'must be at most 80 characters: an app shows it where someone picks a category',
+  '#/properties/handshake/maxLength': 'must be at most 120 characters: an app shows it where someone deals',
   '#/properties/listing/properties/description/not': 'must not hold "several": description is a shared name, and a listing holds one',
   '#/properties/listing/properties/description/properties/type/const': 'must be "text": description is a shared name, a listing\'s main text',
   '#/properties/listing/properties/price/properties/type/const': 'must be "price": price is a shared name, the money a program sorts by',
@@ -109,18 +107,15 @@ const PLAIN_FIELD: { [schemaPath: string]: string } = {
   '#/properties/several/oneOf': 'must be true, a list of roles, or left out',
 }
 /** A field's own path, where ajv's schema paths start from the field's schema. */
-const FIELD = /^\/(listing|review)\/[^/]+(\/|$)/
-const FIELD_ONLY = /^\/(listing|review)\/[^/]+$/
+const FIELD = /^\/listing\/[^/]+(\/|$)/
+const FIELD_ONLY = /^\/listing\/[^/]+$/
 /** The key each of the field's allOf rules keeps for one type, and that type. */
 const KEPT = [['values', 'choice'], ['unit', 'number'], ['hourly', 'price']] as const
 function say(e: ErrorObject): string {
   const at = e.instancePath || 'the file'
   if (e.propertyName !== undefined) {
     const name = JSON.stringify(e.propertyName)
-    if (e.keyword === 'not' && e.propertyName === 'files') return `${at}: ${name} is not a field name: the standard keeps it for the files an entry names`
-    if (e.keyword === 'not' && at === '/listing') return `${at}: ${name} is a field every listing may hold: format/README.md defines it, and no category lists it`
-    if (e.keyword === 'not' && e.propertyName === HANDSHAKE) return `${at}: ${name} is the handshake any review may carry: format/README.md defines it, and no category lists it`
-    if (e.keyword === 'not') return `${at}: ${name} is a field every review holds: format/README.md defines it, and a category adds only others`
+    if (e.keyword === 'not') return `${at}: ${name} is a field every listing may hold: format/README.md defines it, and no category lists it`
     return `${at}: ${name} is not a field name: a lowercase letter, then letters and digits, at most 64 characters`
   }
   const field = FIELD.test(e.instancePath)
@@ -142,7 +137,7 @@ function say(e: ErrorObject): string {
 }
 // Errors that only repeat another: an "if" repeats its "then", a "propertyNames" its name's error, and
 // each way a choice's values, or a field's several, fail says again that they fit neither.
-const repeats = (e: ErrorObject) => e.keyword === 'if' || e.keyword === 'propertyNames' || (/^\/(listing|review)\/[^/]+\/(values|several)(\/|$)/.test(e.instancePath) && e.keyword !== 'oneOf')
+const repeats = (e: ErrorObject) => e.keyword === 'if' || e.keyword === 'propertyNames' || (/^\/listing\/[^/]+\/(values|several)(\/|$)/.test(e.instancePath) && e.keyword !== 'oneOf')
 
 /** The keys a start may hold, by type, since each opens one type's input. */
 const STARTS: { [type: string]: string[] } = { place: ['radiusKm'], date: ['way', 'hours'], number: ['range'], price: ['per'] }
@@ -170,8 +165,9 @@ for (const file of files) {
     if (typeof role === 'string' && !words.includes(role)) report(where, `${at}: "${role}" is not a role here: the roles are ${words.join(', ')}`)
   }
 
-  for (const [at, block] of [['/listing', category?.listing], ['/review', category?.review]] as const) {
-    if (!isObject(block)) continue
+  const at = '/listing'
+  const block = category?.listing
+  if (isObject(block)) {
     for (const [name, field] of Object.entries<any>(block)) {
       if (!isObject(field)) continue
       const here = `${at}/${name}`
@@ -240,15 +236,12 @@ for (const file of files) {
     if (typeof name === 'string' && !listingNames.includes(name)) report(where, `/preview: "${name}" is not a field in "listing": the fields are ${listingNames.join(', ')}`)
   }
 }
-// icon and number: no two categories the same, so a list of them tells each apart.
-for (const key of ['icon', 'number'] as const) {
-  const by = new Map<unknown, string[]>()
-  for (const [name, category] of byName) if (key === 'icon' ? typeof category?.icon === 'string' : Number.isInteger(category?.number)) by.set(category[key], [...(by.get(category[key]) ?? []), name])
-  for (const [value, names] of by) {
-    for (const name of names.length > 1 ? names : []) {
-      const others = or(names.filter((other) => other !== name), 'and')
-      report(`categories/${name}.json`, key === 'icon' ? `/icon: "${value}" is also the icon of ${others}: no two categories share one, so a list of them tells each apart` : `/number: ${value} is also the number of ${others}: no two categories share one, since apps tell categories apart by it`)
-    }
+// icon: no two categories the same, so a list of them tells each apart.
+const byIcon = new Map<unknown, string[]>()
+for (const [name, category] of byName) if (typeof category?.icon === 'string') byIcon.set(category.icon, [...(byIcon.get(category.icon) ?? []), name])
+for (const [icon, names] of byIcon) {
+  for (const name of names.length > 1 ? names : []) {
+    report(`categories/${name}.json`, `/icon: "${icon}" is also the icon of ${or(names.filter((other) => other !== name), 'and')}: no two categories share one, so a list of them tells each apart`)
   }
 }
 
@@ -292,18 +285,10 @@ if (MAIN !== undefined) {
   for (const [name, category] of byName) {
     if (category?.status === 'live' && !onMain.has(name)) report(`categories/${name}.json`, 'is new and live: a category starts as beta; live is a promise made after it has been tried')
   }
-  // A category new here takes the next number after the highest on main, so the categories new here
-  // together take the numbers right after it, one each.
-  const top = Math.max(0, ...[...onMain.values()].map((category) => (Number.isInteger(category?.number) ? category.number : 0)))
-  const added = [...byName].filter(([name, category]) => !onMain.has(name) && Number.isInteger(category?.number))
-  const next = added.map((_, i) => top + 1 + i)
-  for (const [name, category] of added) {
-    if (!next.includes(category.number)) report(`categories/${name}.json`, `/number is ${category.number}, but a category new here takes the next number after the highest on main, ${top}: here ${or(next, 'and')}`)
-  }
 
   // Each category live on main only grows, on its rules: whatever was posted in it still fits, and every
-  // profile stays what it is. Its suggestions, under ask, its summary, description, icon and preview
-  // may change in any way.
+  // profile stays what it is. Its suggestions, under ask and its handshake line, and its summary,
+  // description, icon and preview may change in any way.
   const words = (category: any): unknown[] => list(category?.roles).map((r: any) => r?.role)
   for (const [name, was] of onMain) {
     if (was?.status !== 'live') continue
@@ -319,7 +304,6 @@ if (MAIN !== undefined) {
       continue
     }
     if (now?.status === 'beta') broke('/status is beta: a live category never goes back')
-    if (Number.isInteger(was.number) && now?.number !== was.number) broke(`/number is ${now?.number}, and ${was.number} on main: apps tell categories apart by it, so a live category keeps its own`)
 
     // Roles: each one still here, its listings what they were, or each profile in it changes what it is.
     const nowRoles = list(now?.roles)
@@ -329,8 +313,9 @@ if (MAIN !== undefined) {
       else if (is?.listings !== role?.listings) broke(`/roles: ${role.role}'s listings are ${is?.listings}, and ${role.listings} on main: every ${role.role} profile would change what it is`)
     }
 
-    // Fields: each one still here, of the same type, taking at least every answer it took, wherever it applied.
-    for (const kind of ['listing', 'review'] as const) {
+    // Listing fields: each one still here, of the same type, taking at least every answer it took, wherever it applied.
+    {
+      const kind = 'listing'
       const before = isObject(was[kind]) ? was[kind] : {}
       const after = isObject(now?.[kind]) ? now[kind] : {}
       for (const [key, field] of Object.entries<any>(before)) {
@@ -347,7 +332,7 @@ if (MAIN !== undefined) {
           continue
         }
         const holds = (several: unknown) => (several ? 'several answers' : 'one answer')
-        const roleWords = (role: unknown) => (kind === 'listing' ? `listings by ${role}` : `reviews of ${role}`)
+        const roleWords = (role: unknown) => `listings by ${role}`
         // several: one answer or a list, from each role as on main, or what each posted stops fitting.
         if (!Array.isArray(field.several) && !Array.isArray(is.several)) {
           if (Boolean(is.several) !== Boolean(field.several)) broke(`${at} takes ${holds(is.several)}, and ${holds(field.several)} on main: ${posted} that hold ${key} would stop fitting`)
@@ -390,8 +375,8 @@ if (MAIN !== undefined) {
 }
 
 // 4: once every category passes, directory.json and directory.md, from the category files and People's
-// words below; and labels.json, every label there has ever been: people first, then main's, then each
-// new here, each category's by number, its roles in file order. A label on main gone here is written
+// words below; and labels.json, every label there has ever been: people first, then main's in main's
+// order, then each new here, by category name, A to Z, each category's roles in file order. A label on main gone here is written
 // back, and fails: the list is for adding up what was said of a person across all their profiles, so a
 // label left out would let a reported profile be left out.
 /** People's name and words, as an app shows them. */
@@ -400,11 +385,9 @@ const people: People = {
   summary: 'Your one profile in no category, where you connect with people you know.',
   description: 'Trust is about a person, so it lives here.',
 }
-/** The one label that ever left labels.json: People's before it was renamed, while nothing was launched. */
-const LEFT = 'personal'
 if (problems.size === 0) {
   const listed = categories
-    .map(({ name, summary, description, status, icon, number, roles }) => ({ name, summary, description, status, icon, number, roles: roles.map(({ role, listings }: any) => ({ role, listings })) }))
+    .map(({ name, summary, description, status, icon, roles }) => ({ name, summary, description, status, icon, roles: roles.map(({ role, listings }: any) => ({ role, listings })) }))
     .sort((a, b) => (a.name < b.name ? -1 : 1))
   const lines = [
     '# Directory',
@@ -429,13 +412,12 @@ if (problems.size === 0) {
   // The labels: people, then main's, or with nothing compared this checkout's, then each one new here.
   const here = readIn(ROOT, 'labels.json')
   const labelsHere = labelsIn(here)
-  const labels = [PEOPLE, ...(labelsMain ?? labelsHere).filter((label) => label !== PEOPLE && label !== LEFT)]
-  const byNumber = [...categories].sort((a, b) => a.number - b.number)
-  for (const label of byNumber.flatMap(({ name, roles }) => roles.map(({ role }: any) => `${name}/${role}`))) {
+  const labels = [PEOPLE, ...(labelsMain ?? labelsHere).filter((label) => label !== PEOPLE)]
+  for (const label of listed.flatMap(({ name, roles }) => roles.map(({ role }: any) => `${name}/${role}`))) {
     if (!labels.includes(label)) labels.push(label)
   }
   // A file here that is no list, such as one left mid-merge, is only stale.
-  const gone = Array.isArray(here) ? (labelsMain ?? []).filter((label) => label !== LEFT && !labelsHere.includes(label)) : []
+  const gone = Array.isArray(here) ? (labelsMain ?? []).filter((label) => !labelsHere.includes(label)) : []
   const written = {
     'directory.json': `${JSON.stringify({ people, categories: listed }, null, 2)}\n`,
     'directory.md': `${lines.join('\n')}\n`,

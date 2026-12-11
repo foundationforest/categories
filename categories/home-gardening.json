@@ -4,7 +4,6 @@
   "description": "Caring for a garden, not landscaping, building or felling trees. Repairs are home-repair, and cleaning is home-cleaning.",
   "status": "beta",
   "icon": "plant",
-  "number": 15,
   "roles": [
     { "role": "gardener", "listings": "offers" },
     { "role": "client", "listings": "requests" }

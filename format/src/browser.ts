@@ -5,9 +5,9 @@
 import { fromFiles, type Categories, type Files } from './categories.ts'
 
 export {
-  CONNECT_BODY, FIELD_TYPES, HANDSHAKE, PEOPLE, SHARED, TAP_BODY, UNITS, WAYS, WEEKDAYS, checkConnect, labelOf, nameWords, previewOf, valuesOf, wordsOf,
-  type Ask, type Asked, type Categories, type Category, type ConnectMessage, type DateValue, type Directory, type Field, type FieldType, type Fields, type Files, type Kind, type Lists, type Named,
-  type NumberValue, type Options, type People, type PlaceValue, type PriceValue, type Role, type Start, type Status, type Tap, type Unit, type Way, type Weekday, type Words,
+  FIELD_TYPES, HANDSHAKE, PEOPLE, SHARED, UNITS, WAYS, WEEKDAYS, checkHandshake, labelOf, nameWords, previewOf, valuesOf,
+  type Ask, type Asked, type Categories, type Category, type DateValue, type Directory, type Field, type FieldType, type Fields, type Files, type Kind, type ListingAt, type Lists, type Named,
+  type NumberValue, type Options, type People, type PlaceValue, type PriceValue, type Role, type Start, type Status, type Subject, type Unit, type Way, type Weekday, type Words,
 } from './categories.ts'
 
 /** The categories in `files`: directory.json, labels.json, lists.json, and the category file of each category the directory lists. */

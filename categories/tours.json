@@ -4,7 +4,6 @@
   "description": "Local guides, in their town or its nature, for adults, who may bring their own children. Learning a sport, such as surfing, is sports-coaching.",
   "status": "beta",
   "icon": "map-trifold",
-  "number": 11,
   "roles": [
     { "role": "guide", "listings": "offers" },
     { "role": "guest", "listings": "requests" }

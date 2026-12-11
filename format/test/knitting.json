@@ -4,7 +4,6 @@
   "description": "Knitters knit jumpers, cardigans, scarves, hats and socks to the wearer's measure, and hand them over in person or ship them.",
   "status": "live",
   "icon": "yarn",
-  "number": 1,
   "roles": [
     { "role": "knitter", "listings": "offers" },
     { "role": "client", "listings": "requests" }
@@ -77,10 +76,5 @@
     "shop": { "type": "link", "roles": ["knitter"], "ask": { "label": "Shop", "question": "Where can people see more of your work?" } }
   },
   "preview": ["kind", "photos", "price"],
-  "review": {
-    "onTime": { "type": "choice", "values": ["yes", "no"], "roles": ["knitter"], "ask": { "label": "On time", "question": "Did it come by the day agreed?" } },
-    "daysLate": { "type": "number", "unit": "days", "roles": ["knitter"], "when": { "onTime": ["no"] }, "ask": { "label": "Days late", "question": "How many days late did it come?" } },
-    "paid": { "type": "choice", "values": ["yes", "no"], "roles": ["client"], "ask": { "question": "Did they pay as agreed?" } },
-    "again": { "type": "choice", "values": ["yes", "no"] }
-  }
+  "handshake": "Shake hands before you pay a deposit or send yarn."
 }
