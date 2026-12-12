@@ -13,8 +13,8 @@ here, checks its body, and `checkMessage` a message's.
 
 An entry holds answers. A market file holds rules and suggestions about them:
 
-- A **rule** is checked, by [`check.sh`](check.sh) on a market file or by `checkEntry` on an
-  entry, which refuses one that breaks it.
+- A **rule** is checked, by [`check.sh`](check.sh) on a market file, by `checkEntry` on an entry or
+  by `checkMessage` on a message's body, which refuses one that breaks it.
 - A **suggestion**, under `ask` or in a market's `handshake` line, says how to ask or what to show.
   Any program may ignore it, it may change at any time, even in a live market, and no entry is
   checked against it.
@@ -220,8 +220,7 @@ message (Messages); where an app keeps one it received is the app's.
 ## Messages
 
 A message, as [conversations](https://github.com/foundationforest/standards/blob/main/conversations/README.md) signs one, is
-`{ v, address, folder, key, time, body, files? }`. Its `body` is an object of any of these, and a
-reader skips a field it does not know, so it reads what it can of a newer app's:
+`{ v, address, folder, key, time, body, files? }`. Its `body` is an object of any of these:
 
 | Field | Holds |
 |---|---|
@@ -230,24 +229,36 @@ reader skips a field it does not know, so it reads what it can of a newer app's:
 | `listing` | The listing it is about, as a review names one. |
 | `handshake` | One the writer gives the reader, as a review carries one. |
 | `connect` | `true`: the writer asks the reader to connect in People. |
-| `factsProof`, `verificationProof` | A proof made for the reader's folder id, as [verifiers](https://github.com/foundationforest/standards/blob/main/verifiers/README.md) writes one. |
+| `factsProof` | Facts a verifier signed, such as the writer's name. |
+| `verificationProof` | A verifier's check, sent to show one reader what the writer's folder does not. |
 
-`connect` is `true`, the plainest yes hosts' JSON has, with nothing in it to grow; leaving it out is
-the only no. It may come with `text`, and with a `factsProof` of the writer's name; someone verified
-later sends one on its own. A connect answers a connect: each side asks, then each app writes its
-own connection, naming the other as any subject does: by the profile id their folder's verification
-proof gives, or else by the folder. Files go in the message's `files`, never its body. A conversation
-has two members at launch, so the reader is the other one.
+A handshake or a proof in a message is for the reader's folder id, which every profile has.
+[verifiers](https://github.com/foundationforest/standards/blob/main/verifiers/README.md)' `factsProof` and `verificationProofFor`
+give `{ factsProof }` and `{ verificationProof }`: each goes into the body as it is. Files go in the
+message's `files`, never its body.
 
-`checkMessage` checks each field above in the body's order, then the body as hosts stores it, then a
-handshake. Of a proof it checks only that it is an object: verifiers' check reads the rest, version
-by version. The reader's app checks what needs a key or the writer's profile entry:
+`connect` is `true`, the plainest yes hosts' JSON has, with nothing in it to grow. It may come with
+`text`, and with a `factsProof` of the writer's name; someone verified later sends one on its own. A
+connect answers a connect: each side asks, then each app writes its own connection, naming the other
+as any subject does: by the profile id their folder's verification proof gives, or else by the
+folder. Leaving `connect` out asks nothing; to stop being connected, a person deletes their
+connection in People.
 
-- The message counts, by conversations' Which items count.
-- A handshake is the writer's, for the reader.
-- A proof holds, by verifiers' check, from the writer's folder and label, for the reader's folder id.
-- A connect goes from one People profile to another. Which shown fact is a name is its verifier's
-  to say.
+`checkMessage` checks each other field above in the body's order, then the body as hosts stores it,
+no deeper than conversations signs, then a handshake. Of a proof it checks only that it holds its
+version as text: verifiers' check reads the rest, version by version. A writer sends only bodies that
+pass it. A reader skips a field it does not know, or one that does not fit, and shows the rest: a new
+field never narrows or undoes one a reader knows, and `checkMessage` on a body of that field alone
+says whether it fits. The reader's app also checks:
+
+- It acts on a `connect`, a `handshake` or a proof only in a conversation of exactly two members, and
+  only in a message that counts, by conversations' Which items count.
+- A handshake holds as What each index checks says, given by the writer for the reader, so a review
+  that carries it will count.
+- A proof holds by verifiers' check, from the writer's folder and label, under a verifier key the
+  reader trusts: `{ unknownVersion }` is not a yes. Which shown fact is a name is its verifier's to say.
+- A connect goes from one People profile to another.
+- A listing is read, and checked, before it is shown as real.
 
 ## What each index checks
 
@@ -347,7 +358,7 @@ screen, and the line an app shows where a market has no `handshake` of its own, 
 - A review or a report that carries a handshake makes it public: who dealt with whom, and when.
 - A subject or a handshake that names a profile id can be tied to a folder only where that folder
   keeps a verification proof for it.
-- A handshake or a connect means nothing here in a conversation of more than two.
+- A handshake, a connect or a proof means nothing here in a conversation of more than two.
 - A facts proof shows the writer's name to the reader, who can keep it and show it to others. A
   connect without one is anyone's word.
 - Nothing yet holds the eight types' own rules, nor a message's fields, which live in the package's
@@ -373,7 +384,8 @@ Not rules: what works, and why.
 - An app takes a date's zone from the listing's place when it has one: the hours are where the
   deal is.
 - A minimum, a pack or a call-out fee goes in the `description`.
-- An app reading a proof days after it came takes verifiers' `oldest` from the host's time of the
-  message, not its own clock: the proof is as old as the message.
+- An app checking a proof takes verifiers' `oldest` as the host's time of the message less ten
+  minutes, and refuses one dated more than ten minutes after it: a proof is made just before its
+  message reaches the host, and ten minutes is the standards' own room for clocks.
 - Where a listing has no title, show the start of its description. A contact is public, and the
   same contact on two profiles links them.

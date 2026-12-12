@@ -677,7 +677,11 @@ const verificationProof = { key: 'a'.repeat(64), name: 'verifier.example', profi
 const fountain = { lat: '40.4153', lon: '-3.6845', radiusKm: 0 }
 const listingAt = { folder: giver.folder, id: 'jumper-1' }
 const PLACE_TAKES = 'place takes { lat, lon, radiusKm }: lat and lon as decimal text, and radiusKm in whole kilometres'
-const CONNECT_TAKES = 'connect takes true, and nothing else: leave it out for no'
+const CONNECT_TAKES = 'connect takes true, and nothing else: leave it out to ask nothing'
+const PROOF_TAKES = (key: string) => `${key} takes a proof as verifiers writes one: an object that holds its version as text, put in the body as verifiers gives it`
+const DEEP = (key: string) => `${key} is nested deeper than conversations signs: at most 16 deep, counted from the message, whose body is 1 deep`
+/** 'x' in `n` lists, one inside the next. */
+const nested = (n: number): unknown => (n === 0 ? 'x' : [nested(n - 1)])
 const LISTING_TAKES = 'listing takes { folder, id }: the folder id the listing is in, and its id there, the one segment after listing/ in its path'
 
 test('a message body may hold text, a place, a listing, a handshake, connect and proofs, any of them or none, in both entries', () => {
@@ -702,6 +706,8 @@ test('a message body may hold text, a place, a listing, a handshake, connect and
 
 test('a reader skips a field it does not know, spelled and stored as hosts stores a body', () => {
   assert.equal(message({ text: 'hi', reaction: 'thumbs', later: { any: ['thing', 2] } }), null)
+  // A key is at most 64 characters: 64 fits.
+  assert.equal(message({ ['x'.repeat(64)]: 'hi' }), null)
   for (const name of ['two words', 'Text', '1st', 'x'.repeat(65)]) {
     assert.equal(message({ [name]: 'hi' }), `${JSON.stringify(name)} is no field name as hosts spells a key: a lowercase letter, then letters and digits, at most 64`)
   }
@@ -728,21 +734,47 @@ test('each field a message body knows takes its own shape, the first wrong one i
   // connect says yes one way; no is leaving it out.
   for (const connect of [false, 'yes', 1, {}, null, [true]]) assert.equal(message({ connect }), CONNECT_TAKES, JSON.stringify(connect))
   for (const proof of ['x', [], null, 7]) {
-    assert.equal(message({ factsProof: proof }), 'factsProof takes an object, as verifiers writes one: its checkFactsProof checks the rest')
-    assert.equal(message({ verificationProof: proof }), 'verificationProof takes an object, as verifiers writes one: its checkVerificationProofFor checks the rest')
+    assert.equal(message({ factsProof: proof }), PROOF_TAKES('factsProof'))
+    assert.equal(message({ verificationProof: proof }), PROOF_TAKES('verificationProof'))
   }
   // The first wrong field, in the body's order.
   assert.equal(message({ connect: 'yes', text: 7 }), CONNECT_TAKES)
   assert.equal(message({ text: 7, connect: 'yes' }), 'text takes text')
 })
 
-test("a proof in a message is verifiers': checkMessage reads only that it is an object, so a version it does not know still fits", () => {
-  for (const proof of [{}, { ...factsProof, version: '9', more: { any: 'thing' } }, { anything: ['at', 'all'] }]) {
+test("a proof in a message is verifiers': checkMessage reads only that it holds its version as text, so a version it does not know still fits", () => {
+  for (const proof of [{ ...factsProof, version: '9', more: { any: 'thing' } }, { version: '' }]) {
     assert.equal(message({ factsProof: proof }), null)
     assert.equal(message({ verificationProof: proof }), null)
   }
+  // verifiers gives { factsProof } and { verificationProof }: put in a body as given, never wrapped twice.
+  assert.equal(message({ connect: true, ...{ factsProof } }), null)
+  assert.equal(message({ factsProof: { factsProof } }), PROOF_TAKES('factsProof'))
+  assert.equal(message({ verificationProof: { verificationProof } }), PROOF_TAKES('verificationProof'))
+  for (const version of [1, null, ['1'], { v: '1' }]) assert.equal(message({ factsProof: { ...factsProof, version } }), PROOF_TAKES('factsProof'), JSON.stringify(version))
+  const { version: _version, ...unversioned } = factsProof
+  for (const proof of [{}, unversioned, { anything: ['at', 'all'] }]) assert.equal(message({ factsProof: proof }), PROOF_TAKES('factsProof'))
   // What verifiers writes holds its own keys, so the body as a whole stays as hosts stores it.
   assert.equal(message({ factsProof: { ...factsProof, time: 1.5 } }), `factsProof is not ${NARROW}`)
+})
+
+test('nothing passes that conversations cannot sign: nested no deeper than 16, counted as it counts, and a value that holds itself answered in words', () => {
+  // The message is 0 deep and its body 1, so a field is 2 deep: 'x' in 14 lists is 16 deep, in 15 it is 17.
+  assert.equal(message({ later: nested(14) }), null)
+  assert.equal(message({ later: nested(15) }), DEEP('later'))
+  assert.equal(message({ text: 'hi', later: { a: { b: nested(13) } } }), DEEP('later'))
+  assert.equal(message({ factsProof: { ...factsProof, shown: nested(14) } }), DEEP('factsProof'))
+  // A value that holds itself, which JSON cannot carry: an answer, not a throw.
+  const loop: { [key: string]: unknown } = { version: '1' }
+  loop.self = loop
+  assert.equal(messageDirect({ later: loop }), DEEP('later'))
+  assert.equal(messageDirect({ factsProof: loop }), DEEP('factsProof'))
+  const list: unknown[] = []
+  list.push(list)
+  assert.equal(messageDirect({ later: list }), DEEP('later'))
+  const body: { [key: string]: unknown } = {}
+  body.self = body
+  assert.equal(messageDirect(body), DEEP('self'))
 })
 
 test('a handshake in a message is checked last, as checkHandshake checks one on its own', () => {

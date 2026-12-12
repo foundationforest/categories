@@ -60,14 +60,14 @@ for legal text only. Plain words, no em-dashes.
   words, says what a builder cannot guess, as reasons (why markets are narrow, why a name is
   costly to change, where to draw the line), what this repo takes now, as the Forest Foundation's
   call, and how to propose, and points to the format page; the format page, `format/README.md`, in
-  about 4,250 words, is the standard: the only prose that says what a type, a market file, an
+  about 4,400 words, is the standard: the only prose that says what a type, a market file, an
   entry and a message's body hold and how a program uses the package. A cut moves each fact to the
   doc whose reader needs it, and drops only what another repo owns.
 - The format page is for people and AIs who will build markets nobody here thought of: it gives
   the standard and the reasons, and leaves the judgment to them. It states as a rule only what the
-  checks enforce (`format/check.sh` and `checkEntry`), each once with its reason; everything else is
-  advice, with its reason, never a must. Its examples are its own, never a file in `markets/`, so
-  it holds whatever `markets/` holds.
+  checks enforce (`format/check.sh`, `checkEntry` and `checkMessage`), each once with its reason;
+  everything else is advice, with its reason, never a must. Its examples are its own, never a file
+  in `markets/`, so it holds whatever `markets/` holds.
 - The standards hold no content fields: what an entry holds, types included, is defined here, never
   in `foundationforest/standards`.
 - Never say which network something runs on; network ids may appear as examples of a format. Never

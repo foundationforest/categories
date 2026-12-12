@@ -627,7 +627,8 @@ const LONE = /[\uD800-\uDFFF]/u
 /**
  * Whether `v` is JSON as hosts narrows it, which hosts refuses to store otherwise: text with no half of a
  * surrogate pair alone, whole numbers within 2^53, lists with no holes, plain objects with keys as hosts
- * spells them; never undefined or anything else. hosts also stops at 16 deep, which no answer reaches.
+ * spells them; never undefined or anything else. hosts also stops at 16 deep, which no entry's answer
+ * reaches, and a message's body may: tooDeep checks that first.
  */
 const isNarrow = (v: unknown): boolean => {
   if (v === null || typeof v === 'boolean') return true
@@ -640,6 +641,14 @@ const isNarrow = (v: unknown): boolean => {
   return isObject(v) && Object.entries(v).every(([key, inner]) => KEY.test(key) && isNarrow(inner))
 }
 const NARROW = 'JSON as hosts stores it: text with no half of a surrogate pair alone, whole numbers within 2^53, lists with no holes, plain objects, nothing undefined'
+/** How deep hosts nests a signed text: its top object is 0 deep, and anything below 16 is refused. */
+const MAX_DEPTH = 16
+/**
+ * Whether `v`, `depth` deep as hosts counts it, nests deeper than MAX_DEPTH. It stops there, so a value
+ * that holds itself ends too, as hosts' own check does.
+ */
+const tooDeep = (v: unknown, depth: number): boolean =>
+  depth > MAX_DEPTH || (typeof v === 'object' && v !== null && Object.values(v).some((inner) => tooDeep(inner, depth + 1)))
 
 // What a message's body holds: conversations signs a message, { v, address, folder, key, time, body,
 // files? }, with any body; this says what two apps put in it, so each reads the other's.
@@ -665,15 +674,19 @@ export type MessageBody = {
   verificationProof?: { [key: string]: unknown }
   [key: string]: unknown
 }
-/** The proofs verifiers makes for one reader, each a body field as verifiers writes it, with the check that reads it. */
-const PROOFS: { [key: string]: string } = { factsProof: 'checkFactsProof', verificationProof: 'checkVerificationProofFor' }
+/** The proofs verifiers makes for one reader, each a body field as verifiers writes it. */
+const PROOFS = ['factsProof', 'verificationProof']
+/** A body's field is 2 deep where conversations signs it: the message is 0 deep, and its body 1. */
+const FIELD_DEPTH = 2
 
 /**
  * Why `body` does not fit as a message's body, or null when it fits: the first thing that does not, in
- * plain words, as far as needs no key. Each field it knows as MessageBody says, in the body's order; then
- * the body as hosts stores it, fields it does not know included; then a handshake, last, as
- * checkHandshake checks one. Of a proof it checks only that it is an object: verifiers checks the rest,
- * version by version. Whether the message counts, whom a handshake is from and for, and whether a proof
+ * plain words, as far as needs no key, so nothing passes that conversations cannot sign. Each other field
+ * it knows as MessageBody says, in the body's order; then the body as hosts stores it, fields it does not
+ * know included, no deeper than conversations signs; then a handshake, last, as checkHandshake checks
+ * one. Of a proof it checks only that it is an object holding its version as text: verifiers checks the
+ * rest, version by version. On a body of one field, it says whether that field fits, so a reader can skip
+ * one that does not. Whether the message counts, whom a handshake is from and for, and whether a proof
  * holds, are the reader's app's.
  */
 export function checkMessage(body: unknown): string | null {
@@ -682,12 +695,17 @@ export function checkMessage(body: unknown): string | null {
     if (key === 'text' && typeof value !== 'string') return 'text takes text'
     if (key === 'place' && !isPlace(value)) return `place takes ${takes({ type: 'place' })}`
     if (key === 'listing' && !isListingAt(value)) return `listing takes ${LISTING_TAKES}`
-    // true says yes in one way: leaving connect out is the only no.
-    if (key === 'connect' && value !== true) return 'connect takes true, and nothing else: leave it out for no'
-    if (Object.hasOwn(PROOFS, key) && !isObject(value)) return `${key} takes an object, as verifiers writes one: its ${PROOFS[key]} checks the rest`
+    // true says yes in one way, and leaving connect out asks nothing.
+    if (key === 'connect' && value !== true) return 'connect takes true, and nothing else: leave it out to ask nothing'
+    // Every version of a proof holds its version as text; one wrapped twice, { factsProof: { factsProof } }, does not.
+    if (PROOFS.includes(key) && !(isObject(value) && typeof value.version === 'string')) {
+      return `${key} takes a proof as verifiers writes one: an object that holds its version as text, put in the body as verifiers gives it`
+    }
   }
   for (const [key, value] of Object.entries(body)) {
     if (!KEY.test(key)) return `${JSON.stringify(key)} is no field name as hosts spells a key: a lowercase letter, then letters and digits, at most 64`
+    // Depth first: it stops, where a value that holds itself would not.
+    if (tooDeep(value, FIELD_DEPTH)) return `${key} is nested deeper than conversations signs: at most 16 deep, counted from the message, whose body is 1 deep`
     if (!isNarrow(value)) return `${key} is not ${NARROW}`
   }
   return has(body, HANDSHAKE) ? handshakeWrong(body[HANDSHAKE]) : null
