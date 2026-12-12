@@ -33,6 +33,9 @@ where needed.
   `home-cleaning`. A word for names and docs, never a kind, field or key.
 - post: only the everyday verb, to post a listing, a review or a report. No kind, field, path or
   heading uses it as a noun.
+- record: something a person keeps, such as a calendar, contacts or health records, beside market
+  as a kind of thing a shape describes. Each kind is its own shape and, for a person, its own
+  folder; its shapes go in `records/`. What the folder holds is still an entry.
 
 In prose the foundation is the Forest Foundation; its registered name, Open Forest Foundation, is
 for legal text only. Plain words, no em-dashes.
