@@ -12,8 +12,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { checkHandshake as checkGiven, labelOf as labelGiven, loadShapes as loadGiven, previewOf as previewGiven, valuesOf as valuesGiven, type Files } from '../src/browser.ts'
-import { HANDSHAKE, PEOPLE, SHARED, checkHandshake, labelOf, loadShapes, nameWords, previewOf, valuesOf, type Shapes, type Market, type Directory, type Named } from '../src/index.ts'
+import { checkHandshake as checkGiven, checkMessage as messageGiven, labelOf as labelGiven, loadShapes as loadGiven, previewOf as previewGiven, valuesOf as valuesGiven, type Files } from '../src/browser.ts'
+import { HANDSHAKE, PEOPLE, SHARED, checkHandshake, checkMessage, labelOf, loadShapes, nameWords, previewOf, valuesOf, type Shapes, type Market, type Directory, type Named } from '../src/index.ts'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 const json = (path: string) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'))
@@ -39,7 +39,7 @@ const browser = loadGiven(given)
 
 type Method = 'checkEntry' | 'ask' | 'match'
 /** Every call the tests make on both entries, for the last tests to make again. */
-const calls: [Method, ...unknown[]][] = []
+const calls: [Method | 'checkMessage', ...unknown[]][] = []
 /** A call on the Node entry and the browser entry, which must answer the same. */
 const both = <M extends Method>(method: M, ...args: Parameters<Shapes[M]>): ReturnType<Shapes[M]> => {
   const call = (m: Shapes) => (m[method] as (...a: unknown[]) => ReturnType<Shapes[M]>)(...args)
@@ -57,6 +57,17 @@ const direct = (...args: Parameters<Shapes['checkEntry']>) => {
   return answer
 }
 const ask = (...args: Parameters<Shapes['ask']>) => both('ask', ...args)
+/** checkMessage, which needs no file, from both entries, which must answer the same. */
+const messageDirect = (body: unknown) => {
+  const answer = checkMessage(body)
+  assert.equal(messageGiven(body), answer)
+  return answer
+}
+/** The same, for a body JSON carries whole: the browser test makes it again. */
+const message = (body: unknown) => {
+  calls.push(['checkMessage', body])
+  return messageDirect(body)
+}
 const mine = (kind: string, body: unknown) => check(PEOPLE, kind, body)
 const askMine = (kind: string) => ask(PEOPLE, kind)
 const today = { today: '2026-11-17' }
@@ -657,6 +668,130 @@ test('checkHandshake checks a handshake on its own, its bytes or them in base64u
   assert.match(checkHandshake(bytes.subarray(1))!, /^handshake takes signed text/)
 })
 
+// A message's body: what two apps put in it, so each reads the other's.
+
+// Proofs as verifiers writes them for one reader: checkMessage looks no further than that each is an
+// object, so these need only look like them.
+const factsProof = { key: 'a'.repeat(64), name: 'verifier.example', profileId: writer.profileId, version: '1', time: T, to: giver.folder, shown: [{ name: 'name', value: 'Ana' }], match: '12345', proof: 'AAAA' }
+const verificationProof = { key: 'a'.repeat(64), name: 'verifier.example', profileId: writer.profileId, version: '2', time: T, to: giver.folder, proof: 'AAAA' }
+const fountain = { lat: '40.4153', lon: '-3.6845', radiusKm: 0 }
+const listingAt = { folder: giver.folder, id: 'jumper-1' }
+const PLACE_TAKES = 'place takes { lat, lon, radiusKm }: lat and lon as decimal text, and radiusKm in whole kilometres'
+const CONNECT_TAKES = 'connect takes true, and nothing else: leave it out to ask nothing'
+const PROOF_TAKES = (key: string) => `${key} takes a proof as verifiers writes one: an object that holds its version as text, put in the body as verifiers gives it`
+const DEEP = (key: string) => `${key} is nested deeper than conversations signs: at most 16 deep, counted from the message, whose body is 1 deep`
+/** 'x' in `n` lists, one inside the next. */
+const nested = (n: number): unknown => (n === 0 ? 'x' : [nested(n - 1)])
+const LISTING_TAKES = 'listing takes { folder, id }: the folder id the listing is in, and its id there, the one segment after listing/ in its path'
+
+test('a message body may hold text, a place, a listing, a handshake, connect and proofs, any of them or none, in both entries', () => {
+  assert.equal(messageGiven, checkMessage)
+  for (const body of [
+    {},
+    { text: 'Thursday at 5?' },
+    { text: 'Here, by the fountain.', place: fountain },
+    { text: 'Is it still free?', listing: listingAt },
+    { handshake },
+    // A connect alone is the writer's word; with a facts proof, the name is a verifier's.
+    { connect: true },
+    { connect: true, text: "It's Ana, from the climbing gym.", factsProof },
+    // An ID check got later comes on its own, with no connect.
+    { factsProof },
+    { verificationProof },
+    { text: 'All of it.', place: fountain, listing: listingAt, handshake, connect: true, factsProof, verificationProof },
+  ]) {
+    assert.equal(message(body), null, JSON.stringify(body))
+  }
+})
+
+test('a reader skips a field it does not know, spelled and stored as hosts stores a body', () => {
+  assert.equal(message({ text: 'hi', reaction: 'thumbs', later: { any: ['thing', 2] } }), null)
+  // A key is at most 64 characters: 64 fits.
+  assert.equal(message({ ['x'.repeat(64)]: 'hi' }), null)
+  for (const name of ['two words', 'Text', '1st', 'x'.repeat(65)]) {
+    assert.equal(message({ [name]: 'hi' }), `${JSON.stringify(name)} is no field name as hosts spells a key: a lowercase letter, then letters and digits, at most 64`)
+  }
+  assert.equal(message({ later: 1.5 }), `later is not ${NARROW}`)
+  assert.equal(message({ later: { 'Bad key': 1 } }), `later is not ${NARROW}`)
+  assert.equal(message({ text: '\uD800' }), `text is not ${NARROW}`)
+  assert.equal(messageDirect({ later: undefined }), `later is not ${NARROW}`)
+  assert.equal(messageDirect({ later: [1, , 3] }), `later is not ${NARROW}`)
+  for (const body of [[], null, 'hi', 7]) assert.equal(message(body), "a message's body is an object of its fields", JSON.stringify(body))
+  for (const body of [new Map(), new Date(0), Object.create({ text: 'hi' })]) assert.equal(messageDirect(body), "a message's body is an object of its fields")
+})
+
+test('each field a message body knows takes its own shape, the first wrong one in the body answered', () => {
+  for (const text of [7, null, ['hi'], { text: 'hi' }]) assert.equal(message({ text }), 'text takes text', JSON.stringify(text))
+  assert.equal(messageDirect({ text: undefined }), 'text takes text')
+  // One place, as the place type writes one.
+  for (const place of [{ ...fountain, lat: '91' }, { ...fountain, radiusKm: -1 }, { ...fountain, name: 'the fountain' }, [fountain], 'the fountain']) {
+    assert.equal(message({ place }), PLACE_TAKES, JSON.stringify(place))
+  }
+  // A listing as a review names one.
+  for (const listing of [{ ...listingAt, more: 1 }, { ...listingAt, id: 'Listing/1' }, { ...listingAt, folder: 'x' }, { folder: giver.folder }, `${giver.folder}/listing/jumper-1`]) {
+    assert.equal(message({ listing }), LISTING_TAKES, JSON.stringify(listing))
+  }
+  // connect says yes one way; no is leaving it out.
+  for (const connect of [false, 'yes', 1, {}, null, [true]]) assert.equal(message({ connect }), CONNECT_TAKES, JSON.stringify(connect))
+  for (const proof of ['x', [], null, 7]) {
+    assert.equal(message({ factsProof: proof }), PROOF_TAKES('factsProof'))
+    assert.equal(message({ verificationProof: proof }), PROOF_TAKES('verificationProof'))
+  }
+  // The first wrong field, in the body's order.
+  assert.equal(message({ connect: 'yes', text: 7 }), CONNECT_TAKES)
+  assert.equal(message({ text: 7, connect: 'yes' }), 'text takes text')
+})
+
+test("a proof in a message is verifiers': checkMessage reads only that it holds its version as text, so a version it does not know still fits", () => {
+  for (const proof of [{ ...factsProof, version: '9', more: { any: 'thing' } }, { version: '' }]) {
+    assert.equal(message({ factsProof: proof }), null)
+    assert.equal(message({ verificationProof: proof }), null)
+  }
+  // verifiers gives { factsProof } and { verificationProof }: put in a body as given, never wrapped twice.
+  assert.equal(message({ connect: true, ...{ factsProof } }), null)
+  assert.equal(message({ factsProof: { factsProof } }), PROOF_TAKES('factsProof'))
+  assert.equal(message({ verificationProof: { verificationProof } }), PROOF_TAKES('verificationProof'))
+  for (const version of [1, null, ['1'], { v: '1' }]) assert.equal(message({ factsProof: { ...factsProof, version } }), PROOF_TAKES('factsProof'), JSON.stringify(version))
+  const { version: _version, ...unversioned } = factsProof
+  for (const proof of [{}, unversioned, { anything: ['at', 'all'] }]) assert.equal(message({ factsProof: proof }), PROOF_TAKES('factsProof'))
+  // What verifiers writes holds its own keys, so the body as a whole stays as hosts stores it.
+  assert.equal(message({ factsProof: { ...factsProof, time: 1.5 } }), `factsProof is not ${NARROW}`)
+})
+
+test('nothing passes that conversations cannot sign: nested no deeper than 16, counted as it counts, and a value that holds itself answered in words', () => {
+  // The message is 0 deep and its body 1, so a field is 2 deep: 'x' in 14 lists is 16 deep, in 15 it is 17.
+  assert.equal(message({ later: nested(14) }), null)
+  assert.equal(message({ later: nested(15) }), DEEP('later'))
+  assert.equal(message({ text: 'hi', later: { a: { b: nested(13) } } }), DEEP('later'))
+  assert.equal(message({ factsProof: { ...factsProof, shown: nested(14) } }), DEEP('factsProof'))
+  // A value that holds itself, which JSON cannot carry: an answer, not a throw.
+  const loop: { [key: string]: unknown } = { version: '1' }
+  loop.self = loop
+  assert.equal(messageDirect({ later: loop }), DEEP('later'))
+  assert.equal(messageDirect({ factsProof: loop }), DEEP('factsProof'))
+  const list: unknown[] = []
+  list.push(list)
+  assert.equal(messageDirect({ later: list }), DEEP('later'))
+  const body: { [key: string]: unknown } = {}
+  body.self = body
+  assert.equal(messageDirect(body), DEEP('self'))
+})
+
+test('a handshake in a message is checked last, as checkHandshake checks one on its own', () => {
+  // From any giver, for anyone else: whom it is from and for is the reader's app's to compare.
+  assert.equal(message({ handshake: signedText({ ...shake({ folder: giver.folder }), folder: writer.folder }) }), null)
+  for (const wrong of ['x', `${handshake}=`, 7, null, signedText(shake({ folder: giver.folder })), signedText(shake(undefined, { path: 'handshake/1' }))]) {
+    assert.equal(message({ handshake: wrong }), checkHandshake(wrong as string), JSON.stringify(wrong))
+    assert.notEqual(checkHandshake(wrong as string), null)
+  }
+  assert.equal(message({ handshake: 'x' }), HANDSHAKE_TAKES)
+  // Every other field, and the body as hosts stores it, come first.
+  assert.equal(message({ handshake: 'x', text: 7 }), 'text takes text')
+  assert.equal(message({ handshake: 'x', later: 1.5 }), `later is not ${NARROW}`)
+  // Its bytes, not base64url: JSON carries no bytes, and hosts stores none.
+  assert.equal(messageDirect({ handshake: Buffer.from(handshake, 'base64url') }), `${HANDSHAKE} is not ${NARROW}`)
+})
+
 // Question 2: do these two answers match?
 
 const date: Named = { name: 'when', type: 'date' }
@@ -964,6 +1099,6 @@ test('the browser entry answers every call with code from strings disallowed, as
   })
   assert.equal(run.status, 0, run.stderr)
   assert.ok(calls.length > 300)
-  const expected = calls.map(([method, ...args]) => (shapes[method] as (...a: unknown[]) => unknown)(...args))
+  const expected = calls.map(([method, ...args]) => (method === 'checkMessage' ? checkMessage(args[0]) : (shapes[method] as (...a: unknown[]) => unknown)(...args)))
   assert.deepEqual(JSON.parse(run.stdout), JSON.parse(JSON.stringify(expected)))
 })

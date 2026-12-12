@@ -2,6 +2,8 @@
 //   1. checkEntry: does this entry fit?
 //   2. match: do these two answers of one field match?
 //   3. ask: what does this market ask this role, and what does People ask?
+// And two that need no file: checkHandshake, is this a handshake; and checkMessage, does this
+// message's body fit?
 // Both entries use it: index.ts reads the files from a checkout, browser.ts takes them from a page. It
 // imports nothing and makes no code from strings, so it runs where a content security policy forbids
 // eval. Time zones are read through Intl, which every runtime has. Words for a screen, such as how an
@@ -517,6 +519,9 @@ const SUBJECT_TAKES = 'one key: profileId, its profile id, for a verified profil
 /** One path segment, as hosts writes one: a listing's id, its path listing/<id>. */
 const SEGMENT = /^[a-z0-9][a-z0-9._-]{0,63}$/
 const LISTING_TAKES = "{ folder, id }: the folder id the listing is in, and its id there, the one segment after listing/ in its path"
+/** A listing named by where it is, as a review's listing and a message's are. */
+const isListingAt = (v: unknown): v is ListingAt =>
+  isObject(v) && only(v, ['folder', 'id']) && isFolderId(v.folder) && typeof v.id === 'string' && SEGMENT.test(v.id)
 
 const BASE64URL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
 /** Bytes from base64url without padding, in their one spelling, or null: no bit left over may be set. */
@@ -622,7 +627,8 @@ const LONE = /[\uD800-\uDFFF]/u
 /**
  * Whether `v` is JSON as hosts narrows it, which hosts refuses to store otherwise: text with no half of a
  * surrogate pair alone, whole numbers within 2^53, lists with no holes, plain objects with keys as hosts
- * spells them; never undefined or anything else. hosts also stops at 16 deep, which no answer reaches.
+ * spells them; never undefined or anything else. hosts also stops at 16 deep, which no entry's answer
+ * reaches, and a message's body may: tooDeep checks that first.
  */
 const isNarrow = (v: unknown): boolean => {
   if (v === null || typeof v === 'boolean') return true
@@ -635,6 +641,75 @@ const isNarrow = (v: unknown): boolean => {
   return isObject(v) && Object.entries(v).every(([key, inner]) => KEY.test(key) && isNarrow(inner))
 }
 const NARROW = 'JSON as hosts stores it: text with no half of a surrogate pair alone, whole numbers within 2^53, lists with no holes, plain objects, nothing undefined'
+/** How deep hosts nests a signed text: its top object is 0 deep, and anything below 16 is refused. */
+const MAX_DEPTH = 16
+/**
+ * Whether `v`, `depth` deep as hosts counts it, nests deeper than MAX_DEPTH. It stops there, so a value
+ * that holds itself ends too, as hosts' own check does.
+ */
+const tooDeep = (v: unknown, depth: number): boolean =>
+  depth > MAX_DEPTH || (typeof v === 'object' && v !== null && Object.values(v).some((inner) => tooDeep(inner, depth + 1)))
+
+// What a message's body holds: conversations signs a message, { v, address, folder, key, time, body,
+// files? }, with any body; this says what two apps put in it, so each reads the other's.
+
+/**
+ * A message's body: any of these, and fields a reader does not know, which it skips. A proof is
+ * verifiers', as they write one for one reader; files are the message's own, never in its body.
+ */
+export type MessageBody = {
+  /** What the writer wrote. */
+  text?: string
+  /** A place, as the place type writes one: where to meet, or where the writer is. */
+  place?: PlaceValue
+  /** The listing the message is about, as a review names one. */
+  listing?: ListingAt
+  /** A handshake the writer gives the reader: its bytes as signed, in base64url without padding. */
+  handshake?: string
+  /** The writer asks the reader to connect in People. */
+  connect?: true
+  /** A facts proof made for the reader, as verifiers writes one, such as one showing the writer's name. */
+  factsProof?: { [key: string]: unknown }
+  /** A verification proof made for the reader, as verifiers writes one. */
+  verificationProof?: { [key: string]: unknown }
+  [key: string]: unknown
+}
+/** The proofs verifiers makes for one reader, each a body field as verifiers writes it. */
+const PROOFS = ['factsProof', 'verificationProof']
+/** A body's field is 2 deep where conversations signs it: the message is 0 deep, and its body 1. */
+const FIELD_DEPTH = 2
+
+/**
+ * Why `body` does not fit as a message's body, or null when it fits: the first thing that does not, in
+ * plain words, as far as needs no key, so nothing passes that conversations cannot sign. Each other field
+ * it knows as MessageBody says, in the body's order; then the body as hosts stores it, fields it does not
+ * know included, no deeper than conversations signs; then a handshake, last, as checkHandshake checks
+ * one. Of a proof it checks only that it is an object holding its version as text: verifiers checks the
+ * rest, version by version. On a body of one field, it says whether that field fits, so a reader can skip
+ * one that does not. Whether the message counts, whom a handshake is from and for, and whether a proof
+ * holds, are the reader's app's.
+ */
+export function checkMessage(body: unknown): string | null {
+  if (!isObject(body)) return "a message's body is an object of its fields"
+  for (const [key, value] of Object.entries(body)) {
+    if (key === 'text' && typeof value !== 'string') return 'text takes text'
+    if (key === 'place' && !isPlace(value)) return `place takes ${takes({ type: 'place' })}`
+    if (key === 'listing' && !isListingAt(value)) return `listing takes ${LISTING_TAKES}`
+    // true says yes in one way, and leaving connect out asks nothing.
+    if (key === 'connect' && value !== true) return 'connect takes true, and nothing else: leave it out to ask nothing'
+    // Every version of a proof holds its version as text; one wrapped twice, { factsProof: { factsProof } }, does not.
+    if (PROOFS.includes(key) && !(isObject(value) && typeof value.version === 'string')) {
+      return `${key} takes a proof as verifiers writes one: an object that holds its version as text, put in the body as verifiers gives it`
+    }
+  }
+  for (const [key, value] of Object.entries(body)) {
+    if (!KEY.test(key)) return `${JSON.stringify(key)} is no field name as hosts spells a key: a lowercase letter, then letters and digits, at most 64`
+    // Depth first: it stops, where a value that holds itself would not.
+    if (tooDeep(value, FIELD_DEPTH)) return `${key} is nested deeper than conversations signs: at most 16 deep, counted from the message, whose body is 1 deep`
+    if (!isNarrow(value)) return `${key} is not ${NARROW}`
+  }
+  return has(body, HANDSHAKE) ? handshakeWrong(body[HANDSHAKE]) : null
+}
 
 // Question 2: do two answers match?
 
@@ -765,9 +840,7 @@ export function fromFiles({ directory, labels, lists, markets: given }: Files): 
         // What the app attaches, each as the standards spell it; a handshake last, below.
         if (ATTACHED[kind].includes(key)) {
           if (key === 'subject' && !isSubject(value)) return `subject takes ${SUBJECT_TAKES}`
-          if (key === 'listing' && !(isObject(value) && only(value, ['folder', 'id']) && isFolderId(value.folder) && typeof value.id === 'string' && SEGMENT.test(value.id))) {
-            return `listing takes ${LISTING_TAKES}`
-          }
+          if (key === 'listing' && !isListingAt(value)) return `listing takes ${LISTING_TAKES}`
           continue
         }
         if (!has(fields, key)) return `a ${kind} in ${market ? market.name : 'People'} has no field ${key}`

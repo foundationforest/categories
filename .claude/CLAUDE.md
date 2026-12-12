@@ -45,11 +45,11 @@ for legal text only. Plain words, no em-dashes.
 - A live market only grows, on its rules: `format/check.sh` fails on any change that would stop a
   listing or review already posted from fitting, or change what a profile is, and a live market
   that must break becomes a new market, with a new name. Its suggestions may change at any time. A
-  shared list in `lists.json` only grows too. Nothing yet holds the eight types' own rules, which
-  live in the package's code, to only growing, since `build/types.json` went: a check for that is
-  needed before the first market goes live. A beta market may change in any way, and a pull
-  request that breaks one still says so at its top, plainly: which entries stop fitting until they
-  are posted again, and who must follow, in order: services first, then the app.
+  shared list in `lists.json` only grows too. Nothing yet holds the eight types' own rules, nor a
+  message's fields, which live in the package's code, to only growing, since `build/types.json`
+  went: a check for that is needed before the first market goes live. A beta market may change in
+  any way, and a pull request that breaks one still says so at its top, plainly: which entries stop
+  fitting until they are posted again, and who must follow, in order: services first, then the app.
 - A session never opens a pull request or acts in another repo, even to protect something live: it
   flags it and waits.
 - Run `format/check.sh` before you push. It writes `directory.json` and `directory.md` from
@@ -60,14 +60,14 @@ for legal text only. Plain words, no em-dashes.
   words, says what a builder cannot guess, as reasons (why markets are narrow, why a name is
   costly to change, where to draw the line), what this repo takes now, as the Forest Foundation's
   call, and how to propose, and points to the format page; the format page, `format/README.md`, in
-  about 3,700 words, is the standard: the only prose that says what a type, a market file and an
-  entry hold and how a program uses the package. A cut moves each fact to the doc whose reader needs
-  it, and drops only what another repo owns.
+  about 4,400 words, is the standard: the only prose that says what a type, a market file, an
+  entry and a message's body hold and how a program uses the package. A cut moves each fact to the
+  doc whose reader needs it, and drops only what another repo owns.
 - The format page is for people and AIs who will build markets nobody here thought of: it gives
   the standard and the reasons, and leaves the judgment to them. It states as a rule only what the
-  checks enforce (`format/check.sh` and `checkEntry`), each once with its reason; everything else is
-  advice, with its reason, never a must. Its examples are its own, never a file in `markets/`, so
-  it holds whatever `markets/` holds.
+  checks enforce (`format/check.sh`, `checkEntry` and `checkMessage`), each once with its reason;
+  everything else is advice, with its reason, never a must. Its examples are its own, never a file
+  in `markets/`, so it holds whatever `markets/` holds.
 - The standards hold no content fields: what an entry holds, types included, is defined here, never
   in `foundationforest/standards`.
 - Never say which network something runs on; network ids may appear as examples of a format. Never
